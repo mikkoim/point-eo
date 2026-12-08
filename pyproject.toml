@@ -78,3 +78,7 @@ default = ["dev"]
 
 [tool.pixi.tasks]
 test = "pytest tests"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: tests that use the demo data (deselect with -m 'not slow')"]

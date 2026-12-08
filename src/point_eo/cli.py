@@ -9,7 +9,7 @@ import argparse
 from point_eo.scripts import sample_raster, analysis, feature_selection, tpot_train, predict, set_band_description, postprocess_prediction
 
 
-def main():
+def build_parser():
     parser = argparse.ArgumentParser(prog="point-eo")
     subparsers = parser.add_subparsers(title="Available commands", dest="script")
 
@@ -20,8 +20,11 @@ def main():
     predict.add_args(subparsers)
     set_band_description.add_args(subparsers)
     postprocess_prediction.add_args(subparsers)
+    return parser
 
-    args = parser.parse_args()
+
+def main(argv=None):
+    args = build_parser().parse_args(argv)
 
     if args.script == "sample_raster":
         sample_raster.main(args)
@@ -37,3 +40,7 @@ def main():
         set_band_description.main(args)
     elif args.script == "postprocess_prediction":
         postprocess_prediction.main(args)
+
+
+if __name__ == "__main__":
+    main()
