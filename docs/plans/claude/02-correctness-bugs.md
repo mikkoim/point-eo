@@ -35,11 +35,11 @@ File references are relative to `src/point_eo/scripts/`.
 
 | ID | Sev | Bug | Evidence | Fix | When |
 |----|-----|-----|----------|-----|------|
-| B16 | S1 | `argmax` gives index 0 where there is no prediction (`postprocess_prediction.py:35`) | Reproduced: all 130 000 empty pixels in one mosaic became class 0 | Mask with nodata | 03 (patch now if 0.1.1 is released) |
-| B17 | S1 | Band descriptions keep the trailing newline (`set_band_description.py:36`) | Reproduced: `('23\n', '24\n', ...)` | `f.read().splitlines()` | now |
-| B18 | S2 | No check that the label count equals the band count | Reproduced: 2 labels accepted for 11 bands | Raise on mismatch; make both arguments `required` | now |
+| B16 | S1 | `argmax` gives index 0 where there is no prediction (`postprocess_prediction.py:35`) | Reproduced: all 130 000 empty pixels in one mosaic became class 0 | Mask with nodata | fixed 0.1.1 |
+| B17 | S1 | Band descriptions keep the trailing newline (`set_band_description.py:36`) | Reproduced: `('23\n', '24\n', ...)` | `f.read().splitlines()` | fixed 0.1.1 |
+| B18 | S2 | No check that the label count equals the band count | Reproduced: 2 labels accepted for 11 bands | Raise on mismatch; make both arguments `required` | fixed 0.1.1 |
 | B19 | S3 | `--crs` has no effect when the input already has a CRS (`:38`) | Reproduced | Remove the flag | 03 |
-| B20 | S3 | `tab20` gives at most 20 colours; further classes share one (`:49`) | Reproduced with 25 classes | Combine `tab20`, `tab20b` and `tab20c`, or accept a user colour table | now |
+| B20 | S3 | `tab20` gives at most 20 colours; further classes share one (`:49`) | Reproduced with 25 classes | Combine `tab20`, `tab20b` and `tab20c`, or accept a user colour table | fixed 0.1.1 |
 
 ## Training commands
 

@@ -9,8 +9,9 @@ Example:
     python set_band_desc.py raster.tif bandnames.txt
 
 """
-import sys
 from osgeo import gdal
+
+from point_eo.scripts.postprocess_prediction import read_label_map
 
 
 def set_band_descriptions(filepath, bands):
@@ -27,12 +28,15 @@ def set_band_descriptions(filepath, bands):
 
 def add_args(subparser):
     parser = subparser.add_parser("set_band_description")
-    parser.add_argument("--input_raster", help="path to geotiff")
-    parser.add_argument("--label_map", help="path to file with class names")
+    parser.add_argument("--input_raster", required=True, help="path to geotiff")
+    parser.add_argument(
+        "--label_map", required=True, help="path to file with class names"
+    )
 
 
 def main(args):
-    with open(args.label_map, "r") as f:
-        bands = f.readlines()
+    ds = gdal.Open(args.input_raster)
+    bands = read_label_map(args.label_map, ds.RasterCount)
+    del ds
     set_band_descriptions(args.input_raster, bands)
     print("Done!")
