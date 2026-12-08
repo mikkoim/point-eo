@@ -11,7 +11,8 @@ from sklearn.base import clone
 
 from conftest import BANDS, CLASSES, CRS, HEIGHT, TRANSFORM, WIDTH, write_raster
 from point_eo import inference
-from point_eo.inference import predict_array, predict_raster, quantize, valid_mask
+from point_eo.inference import predict_array, predict_raster, valid_mask
+from point_eo.postprocess import quantize
 
 
 def expected_proba(model, data):
@@ -90,9 +91,17 @@ def test_predict_raster(
         proba[:, valid], expected_proba(model, raster_data)[:, valid], atol=0.5 / 254
     )
     assert result.tiles_dir is None
-    assert [p.name for p in tmp_path.iterdir()] == ["synth_C.tif"]
-    with rio.open(out) as src:
-        assert src.tags(ns="IMAGE_STRUCTURE")["LAYOUT"] == "COG"
+    assert sorted(p.name for p in tmp_path.iterdir()) == [
+        "synth_C.tif",
+        "synth_M.tif",
+        "synth_S.qml",
+        "synth_S.tif",
+        "synth_classes.csv",
+    ]
+    for path in result.outputs.values():
+        with rio.open(path) as src:
+            assert src.tags(ns="IMAGE_STRUCTURE")["LAYOUT"] == "COG"
+            assert src.transform == TRANSFORM
 
 
 def test_nodata_override(tmp_path, model, raster_data, valid):

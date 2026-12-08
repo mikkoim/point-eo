@@ -19,7 +19,6 @@ from pathlib import Path
 import geopandas as gpd
 import numpy as np
 import rasterio as rio
-import rasterio.shutil
 import shapely
 from joblib import cpu_count
 from rasterio.features import geometry_mask
@@ -27,10 +26,23 @@ from rasterio.windows import Window
 from rasterio.windows import transform as window_transform
 from tqdm import tqdm
 
+from point_eo.postprocess import (
+    Product,
+    class_array,
+    class_entries,
+    class_product,
+    cog_writer,
+    probability_product,
+    quantize,
+    write_class_files,
+)
+
 logger = logging.getLogger(__name__)
 
 # Bump when tiles written by an older version cannot be reused
 TILE_FORMAT = 1
+
+OUTPUTS = ("proba", "class", "confidence")
 
 
 def check_band_count(model, n_bands: int) -> None:
@@ -77,15 +89,6 @@ def predict_array(model, data: np.ndarray, valid: np.ndarray | None = None) -> n
     if valid.any():
         proba[:, valid] = model.predict_proba(data[:, valid].T).T
     return proba
-
-
-def quantize(proba: np.ndarray, bit_depth: int = 8) -> np.ndarray:
-    """Scales probabilities to 0 .. 2**bit_depth - 2. NaN becomes 2**bit_depth - 1"""
-    if bit_depth not in (8, 16):
-        raise ValueError(f"bit_depth must be 8 or 16, not {bit_depth}")
-    nodata = 2**bit_depth - 1
-    scaled = np.where(np.isnan(proba), nodata, np.rint(proba * (nodata - 1)))
-    return scaled.astype(f"uint{bit_depth}")
 
 
 def tile_windows(width: int, height: int, tile_size: int) -> list[Window]:
@@ -138,38 +141,8 @@ def window_polygon(window: Window, transform) -> shapely.Polygon:
 
 
 @dataclass
-class Product:
-    """One of the output rasters"""
-
-    suffix: str
-    dtype: str
-    nodata: int
-    descriptions: list[str]
-    scale: float | None = None
-    resampling: str = "average"  # of the overviews
-
-    def profile(self, grid: dict) -> dict:
-        return dict(
-            grid,
-            driver="GTiff",
-            count=len(self.descriptions),
-            dtype=self.dtype,
-            nodata=self.nodata,
-            tiled=True,
-            compress="deflate",
-            bigtiff="if_safer",
-        )
-
-    def describe(self, dst) -> None:
-        for i, name in enumerate(self.descriptions):
-            dst.set_band_description(i + 1, name)
-        if self.scale is not None:
-            dst.scales = [self.scale] * len(self.descriptions)
-
-
-@dataclass
 class PredictionResult:
-    outputs: dict[str, Path]  # "proba" -> path of the raster
+    outputs: dict[str, Path]  # "proba", "class", "confidence" -> raster
     tiles_dir: Path | None  # None unless the tiles were kept
 
 
@@ -202,31 +175,14 @@ def merge_tiles(
     threads: int = 1,
 ) -> None:
     """Joins the tiles into a Cloud Optimized GeoTIFF. Missing tiles are nodata"""
-    mosaic = tiles_dir / "mosaic.tmp"
-    # Temporary, so the fastest compression
-    profile = dict(
-        product.profile(grid), sparse_ok=True, zlevel=1, num_threads=threads
-    )
-    with rio.open(mosaic, "w", **profile) as dst:
-        product.describe(dst)
+    with cog_writer(
+        out_path, product, grid, temporary_dir=tiles_dir, threads=threads
+    ) as dst:
         for window in windows:
             path = tile_path(tiles_dir, product, window)
             if path.exists():
                 with rio.open(path) as src:
                     dst.write(src.read(), window=window)
-
-    temporary = out_path.with_name(out_path.name + ".tmp")
-    rasterio.shutil.copy(
-        mosaic,
-        temporary,
-        driver="COG",
-        compress="deflate",
-        bigtiff="if_safer",
-        overview_resampling=product.resampling,
-        num_threads=threads,
-    )
-    os.replace(temporary, out_path)
-    mosaic.unlink()
 
 
 def read_manifest(tiles_dir: Path) -> dict | None:
@@ -344,6 +300,8 @@ def predict_raster(
     output_dir: str | Path,
     *,
     extent=None,
+    outputs: tuple[str, ...] = OUTPUTS,
+    class_table: str | Path | None = None,
     tile_size: int | None = None,
     workers: int | None = None,
     memory_mb: int = 4096,
@@ -355,7 +313,7 @@ def predict_raster(
     keep_tiles: bool = False,
     progress: bool = False,
 ) -> PredictionResult:
-    """Writes the class probabilities of a raster to `<name>_C.tif`.
+    """Writes class probabilities, classes and confidence of a raster.
 
     The raster is classified tile by tile. A run that was interrupted continues
     from the finished tiles when called again with the same inputs.
@@ -366,6 +324,8 @@ def predict_raster(
         output_dir: folder for the outputs and, during the run, the tiles
         extent: path or GeoDataFrame, only pixels with their centre inside are
             classified and the output is cropped to its bounds
+        outputs: which of "proba", "class" and "confidence" to write
+        class_table: CSV with the columns code,name[,color] for the class raster
         tile_size: side of the tiles in pixels, chosen from workers and memory_mb
             if not given
         workers: tiles classified at the same time, default the number of CPUs
@@ -379,13 +339,19 @@ def predict_raster(
         keep_tiles: do not delete the tiles after joining them
         progress: show a progress bar
 
-    The outputs are Cloud Optimized GeoTIFFs with the grid of the input. The
-    probability raster has one band per class, in the order of `model.classes_`
-    and named after it, scaled to 0..1 by the band scale.
+    The outputs are Cloud Optimized GeoTIFFs with the grid of the input:
+
+    - `<name>_C.tif`: probabilities, one band per class in the order of
+      `model.classes_` and named after it, scaled to 0..1 by the band scale
+    - `<name>_S.tif`: code of the most probable class, with `<name>_classes.csv`
+      and the QGIS style `<name>_S.qml`
+    - `<name>_M.tif`: its probability, scaled like the probabilities
     """
     if workers is None:
         workers = cpu_count()
     threads = workers  # for compressing the outputs, not limited by memory
+    if not outputs or set(outputs) - set(OUTPUTS):
+        raise ValueError(f"outputs must be some of {OUTPUTS}, not {outputs}")
     for option, value in [
         ("tile_size", tile_size),
         ("workers", workers),
@@ -402,16 +368,12 @@ def predict_raster(
     out_dir = Path(output_dir)
     tiles_dir = out_dir / f"{name}_tiles"
 
-    probability_nodata = 2**bit_depth - 1
     products = {
-        "proba": Product(
-            "C",
-            f"uint{bit_depth}",
-            probability_nodata,
-            classes,
-            scale=1 / (probability_nodata - 1),
-        )
+        "proba": probability_product("C", classes, bit_depth),
+        "class": class_product(class_entries(classes, class_table)),
+        "confidence": probability_product("M", ["confidence"], bit_depth),
     }
+    products = {key: products[key] for key in OUTPUTS if key in outputs}
     out_paths = {key: out_dir / f"{name}_{p.suffix}.tif" for key, p in products.items()}
 
     with rio.open(input_path) as src:
@@ -476,7 +438,12 @@ def predict_raster(
             "bit_depth": bit_depth,
             "nodata": None if nodata is None else str(float(nodata)),
             "crs": None if crs is None else crs.to_string(),
-            "outputs": sorted(products),
+            "outputs": list(products),
+            "classes": classes,
+            # as JSON reads it back, to compare with an earlier run
+            "class_table": json.loads(
+                json.dumps(getattr(products.get("class"), "classes", None))
+            ),
         }
         prepare_tiles_dir(tiles_dir, manifest, list(out_paths.values()), overwrite)
 
@@ -507,7 +474,13 @@ def predict_raster(
             if not valid.any():
                 return
             proba = predict_array(model, data, valid)
-            arrays = {"proba": quantize(proba, bit_depth)}
+            arrays = {}
+            if "proba" in products:
+                arrays["proba"] = quantize(proba, bit_depth)
+            if "class" in products:
+                arrays["class"] = class_array(proba, valid, products["class"])
+            if "confidence" in products:
+                arrays["confidence"] = quantize(proba.max(axis=0), bit_depth)[None]
             tile_grid = dict(
                 crs=crs, transform=transform, width=window.width, height=window.height
             )
@@ -533,6 +506,12 @@ def predict_raster(
 
     for key, product in products.items():
         merge_tiles(tiles_dir, windows, product, grid, out_paths[key], threads)
+    if "class" in products:
+        write_class_files(
+            out_paths["class"],
+            out_dir / f"{name}_classes.csv",
+            products["class"].classes,
+        )
 
     if not keep_tiles:
         remove_tiles(tiles_dir)

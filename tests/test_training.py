@@ -2,6 +2,7 @@ import pickle
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from conftest import CLASSES, run_cli
 
@@ -57,12 +58,10 @@ def test_string_labels(tmp_path, training_table):
     assert set(pd.read_csv(predictions)["y_true"]) == set(NAMES.values())
 
 
-def test_numeric_labels_stay_numbers(tmp_path, training_table):
+def test_numeric_labels_become_strings(tmp_path, training_table):
     model = analysis(training_table, tmp_path)
 
-    assert list(model.classes_) == CLASSES
-    (predictions,) = outputs(tmp_path / "run", "*_predictions.csv")
-    assert pd.read_csv(predictions)["y_pred"].dtype.kind == "i"
+    assert list(model.classes_) == [str(c) for c in CLASSES]
 
 
 def test_no_permutation_importance(tmp_path, training_table):
@@ -125,3 +124,12 @@ def test_two_classes(tmp_path, training_table):
 
 def test_sequential_selector_default_feature_count(tmp_path, training_table):
     feature_selection(training_table, tmp_path, "--sequential_feature_selector")
+
+
+@pytest.mark.parametrize("command", [analysis, feature_selection])
+def test_missing_label_raises(tmp_path, training_table, command):
+    table = training_table.astype({"target": float})
+    table.loc[table.index[0], "target"] = np.nan
+
+    with pytest.raises(ValueError, match="target column"):
+        command(table, tmp_path)

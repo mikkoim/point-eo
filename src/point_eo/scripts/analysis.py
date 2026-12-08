@@ -347,6 +347,12 @@ def main(args):
 
     dfX = df.iloc[:, 1:]
     dfY = df.iloc[:, 0]
+    if dfY.isna().any():
+        raise ValueError(
+            f"{dfY.isna().sum()} rows have no value in the target column {dfY.name}"
+        )
+    # Class labels are strings, also when they are numbers
+    dfY = dfY.astype(str)
     feature_names = dfX.columns
 
     # Print column info
@@ -448,7 +454,6 @@ def main(args):
         dfmelt_perm = dfmelt_perm.rename(columns={"index": "repetition"})
         dfs.append(dfmelt_perm)
 
-    # The labels keep the type they have in the table: numbers or strings
     y_true = np.concatenate(y_true)
     y_pred = np.concatenate(y_pred)
     classes = np.unique(y)

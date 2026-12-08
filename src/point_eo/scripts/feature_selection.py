@@ -143,6 +143,12 @@ def main(args):
 
     dfX = df.iloc[:, 1:]
     dfY = df.iloc[:, 0]
+    if dfY.isna().any():
+        raise ValueError(
+            f"{dfY.isna().sum()} rows have no value in the target column {dfY.name}"
+        )
+    # Class labels are strings, also when they are numbers
+    dfY = dfY.astype(str)
     feature_names = dfX.columns
 
     # Print column info
