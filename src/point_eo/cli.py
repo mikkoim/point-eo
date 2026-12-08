@@ -11,7 +11,9 @@ from point_eo.scripts import sample_raster, analysis, feature_selection, tpot_tr
 
 def build_parser():
     parser = argparse.ArgumentParser(prog="point-eo")
-    subparsers = parser.add_subparsers(title="Available commands", dest="script")
+    subparsers = parser.add_subparsers(
+        title="Available commands", dest="script", required=True
+    )
 
     sample_raster.add_args(subparsers)
     analysis.add_args(subparsers)

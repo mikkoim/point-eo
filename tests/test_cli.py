@@ -22,3 +22,10 @@ def test_missing_required_argument_fails():
 
     assert result.returncode == 2
     assert "--model" in result.stderr
+
+
+def test_missing_command_fails():
+    result = point_eo()
+
+    assert result.returncode == 2
+    assert "script" in result.stderr

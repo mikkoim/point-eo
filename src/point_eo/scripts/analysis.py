@@ -518,7 +518,3 @@ def main(args):
 
     with open(out_folder / f"{out_stem}_label_map.txt", "w") as f:
         f.writelines([str(x) + "\n" for x in model.classes_])
-
-
-if __name__ == "__main__":
-    main()

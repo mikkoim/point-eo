@@ -62,6 +62,6 @@ File references are relative to `src/point_eo/scripts/`.
 
 | ID | Sev | Bug | Evidence | Fix | When |
 |----|-----|-----|----------|-----|------|
-| B33 | S3 | `point-eo` without a command prints nothing and exits 0 | Reproduced | `required=True` on the subparsers | now |
-| B34 | S3 | `if __name__ == "__main__": main()` in four modules calls `main` without its argument | By reading | Delete | now |
+| B33 | S3 | `point-eo` without a command prints nothing and exits 0 | Reproduced | `required=True` on the subparsers | fixed 0.1.1 |
+| B34 | S3 | `if __name__ == "__main__": main()` in four modules calls `main` without its argument | By reading | Delete | fixed 0.1.1 |
 | B35 | S2 | `cli.py` imports every command, including `osgeo`. A pip install without GDAL cannot run any command | By reading | Lazy imports | 04 |

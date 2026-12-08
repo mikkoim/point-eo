@@ -201,7 +201,3 @@ def main(args):
     output_name = out_folder / f"{args.out_prefix}_acc{acc:.4f}_{uid}.py"
     print(f"\nSaving model to {output_name}")
     tpotC.export(output_name)
-
-
-if __name__ == "__main__":
-    main()

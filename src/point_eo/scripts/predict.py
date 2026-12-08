@@ -388,8 +388,3 @@ def main(args):
         crs=args.crs,
         output=out_final / f"{input_file.stem}__{model_file.stem}_C.vrt",
     )
-
-
-if __name__ == "__main__":
-    main()
-    exit()
