@@ -118,37 +118,6 @@ point-eo feature_selection `
     --logistic_regression_coefficients
 ```
 
-# 02. AutoML
-
-A more thorough approach for finding a model can be done with the TPOT AutoML library, which finds and tunes a model configuration with generic algorithms
-
-```cmd
-point-eo tpot_train ^
-    --input test_project\\samples\\s2_2018_lataseno__points_clc__corine.csv ^
-    --out_prefix tpot_demo ^
-    --out_folder test_project\\tpot_out_test ^
-    --generations 2 ^
-    --population_size 10 ^
-    --scoring f1_weighted
-```
-
-Set the genrations and population size as high as your computer budget allows. Finding the model can take a long time, and it's not guaranteed that it performs better than a plain random forest.
-
-See `point-eo tpot_train --help` for all parameters.
-
-## Evaluating an AutoML-model and saving it
-
-To produce a `pkl` file and evaluation figures, pass the TPOT model output to the `analysis` -script:
-
-point-eo analysis ^
-    --input test_project\\samples\\s2_2018_lataseno__points_clc__corine.csv ^
-    --out_prefix tpot_demo ^
-    --out_folder tpot_analysis ^
-    --tpot_model test_project\\tpot_out_test\\tpot_demo_acc0.6362_230605T201346.py  ^
-    --separator , ^
-    --decimal . ^
-    --remove_classes_smaller_than 6
-
 # 03. Raster classification
 
 Classifying the entire raster is done with the `predict` command

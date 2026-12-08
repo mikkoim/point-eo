@@ -5,7 +5,7 @@ Python library and module for training machine learning models on point-based da
 Features:
 
 - Sampling features from a raster using point geometries
-- Model training with sklearn and AutoML with TPOT
+- Model training with sklearn
 - Model performance metrics
 - Prediction on large rasters
 

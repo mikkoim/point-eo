@@ -1,4 +1,3 @@
-import os
 import pickle
 import sys
 from datetime import datetime
@@ -44,35 +43,6 @@ def add_rf_args(parser):
         "or until all leaves contain less than min_samples_split samples.",
     )
     return parser
-
-
-def build_tpot(tpot_fname):
-    uid = datetime.now().strftime("%Y%m%dT%H%M%S")
-    temp_module_name = Path(f"model{uid}.py")
-
-    with open(tpot_fname, "r") as f:
-        lines = f.readlines()
-
-    with open(temp_module_name, "w") as f:
-        for line in lines:
-            if line.startswith("tpot_data"):
-                continue
-            elif line.startswith("features ="):
-                continue
-            elif line.startswith("training_features"):
-                continue
-            elif line.startswith("exported_pipeline.fit"):
-                continue
-            elif line.startswith("results ="):
-                continue
-            elif line.strip().startswith("train_test_split"):
-                continue
-            else:
-                f.write(line)
-    vals = {}
-    exec(temp_module_name.read_text(), vals)
-    os.remove(temp_module_name)
-    return vals["exported_pipeline"]
 
 
 def build_rf(args):
@@ -259,13 +229,6 @@ def add_args(subparser):
         help="The csv decimal character. Default ','",
     )
     parser.add_argument(
-        "--tpot_model",
-        type=str,
-        required=False,
-        default=None,
-        help="The path to a tpot model definition file to be used instead of random forest",
-    )
-    parser.add_argument(
         "--n_splits",
         type=int,
         default=5,
@@ -335,10 +298,7 @@ def main(args):
 
     # Read the csv
     logging.info(f"Input csv: {args.input}")
-    if args.tpot_model:
-        logging.info(f"Model: {args.tpot_model}")
-    else:
-        logging.info(f"Model: RF")
+    logging.info("Model: RF")
 
     if Path(args.input).suffix == ".shp":
         raise Exception("You are trying to pass a shp file as input")
@@ -407,13 +367,9 @@ def main(args):
 
     logging.info(bold + red + "\n\n### Starting cross-validation ###\n" + RESET)
 
-    if args.tpot_model:
-        model = build_tpot(args.tpot_model)
-        logging.info(str(model))
-    else:
-        logging.info(bold + green + "Random forest parameters:" + RESET)
-        model = build_rf(args)
-        logging.info(str(model.get_params()))
+    logging.info(bold + green + "Random forest parameters:" + RESET)
+    model = build_rf(args)
+    logging.info(str(model.get_params()))
 
     # Perform cross validation with intermediate outputs
     dfs = []
@@ -424,10 +380,7 @@ def main(args):
         y_test = y[test]
 
         logging.info(blue + f"\nFold {i}:" + RESET)
-        if args.tpot_model:
-            model = build_tpot(args.tpot_model)
-        else:
-            model = build_rf(args)
+        model = build_rf(args)
         model.fit(X_train, y_train)
 
         acc, prec, f1 = evaluate_rf(model, X_test, y_test)

@@ -68,46 +68,7 @@ Tulostettavien kuvaajien fonttikokoja voi muuttaa parametereilla
 ```
 
 
-# 02. AutoML
-
-Automaattisen mallin etsinnän TPOT-kirjaston geneettisellä algoritmilla voi ajaa komennolla:
-
-point-eo tpot_train ^
-    --input sampling\\s2_2018_lataseno__points_clc__corine.csv ^
-    --out_prefix tpot_demo ^
-    --out_folder models\\tpot_demo ^
-    --generations 2 ^
-    --population_size 10 ^
-    --scoring f1_weighted
-
-TPOT toimii geneettisellä algoritmilla, jossa koulutetaan --population_size -parametrin mukainen määrä
-malleja, joista parhaiten pärjääviä malleja yhdistetään satunnaisesti luoden uusia malleja seuraavaa 'sukupolvea'
-varten. Tätä toistetaan --generations -parametrin määrittämien sukupolvien ajan.
-
-Parametrit:
-	--input: csv-tiedosto, jossa kohdeluokka ensimmäisessä sarakkeessa ja piirteet seuraavissa
-	--output: ulostulon etuliite
-	--generations: sukupolvien määrä, montako kertaa optimointia iteroidaan
-	--population_size: populaation koko, montako mallia opetetaan kerralla
-	--scoring: metriikka jota optimoidaan. f1_weighted on hyvä lähtökohta epätasaisella luokkajaolla
-
-Malli tallentuu tiedostoon jonka etuliitteenä on --output -argumentin teksti.
-
-## AutoML-mallin analyysi
-
-Kun halutaan tarkempia tuloksia TPOTin tuottamasta mallista, voidaan ajaa sama rf_analysis.py -skripti taulukkodatalle
-antamalla yhdeksi parametriksi edellisen TPOT-skriptin tuottama mallitiedosto
-
-point-eo analysis ^
-    --input sampling\\s2_2018_lataseno__points_clc__corine.csv ^
-    --out_prefix tpot_demo ^
-    --out_folder tpot_analysis ^
-    --tpot_model models\\tpot_demo\\tpot_demo_acc0.6362_230606T133630.py  ^
-    --separator , ^
-    --decimal . ^
-    --remove_classes_smaller_than 6
-
-# 03. tulkinta
+# 02. tulkinta
 
 Tulkinta suoritetaan `predict`-komennolla ja siihen tarvitaan malli, joka on tallennettu `analysis`-skriptillä .pkl-muodossa
 

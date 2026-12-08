@@ -23,14 +23,9 @@ dependencies = [
     "scikit-learn>=1.5.2,<1.6",
     "scipy",
     "seaborn",
-    # TPOT's dependency `stopit` imports pkg_resources, removed in setuptools 82
-    "setuptools<82",
     "shapely",
-    # tpot_train uses the pre-1.0 API
-    "tpot>=0.12.2,<1",
     "tqdm",
     "xarray",
-    "xgboost",
 ]
 
 [project.scripts]
@@ -64,12 +59,9 @@ rioxarray = "*"
 scikit-learn = ">=1.5.2,<1.6"
 scipy = "*"
 seaborn = "*"
-setuptools = "<82"
 shapely = "*"
-tpot = ">=0.12.2,<1"
 tqdm = "*"
 xarray = "*"
-xgboost = "*"
 
 [tool.pixi.pypi-dependencies]
 point-eo = { path = ".", editable = true }
