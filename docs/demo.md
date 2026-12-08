@@ -24,7 +24,7 @@ The `sample_raster` command samples points from a raster, saving a chosen value 
 
 ```cmd
 point-eo sample_raster ^
-    --input data\\points_clc.geojson ^
+    --points data\\points_clc.geojson ^
     --input_raster data\\s2_2018_lataseno.tif ^
     --target corine ^
     --out_folder test_project\\samples
@@ -68,12 +68,25 @@ point-eo analysis ^
     --input test_project\\samples\\s2_2018_lataseno__points_clc__corine.csv ^
     --out_prefix demo_rf ^
     --out_folder test_project\\analysis ^
-    --separator , ^
-    --decimal . ^
     --remove_classes_smaller_than 6
 ```
 
-Evaluation metrics are printed to the command line, as well as to a log file in the output directory. Evaluation graphs are saved (confusion matrx, class accuracies, channel permutation importances). Permutation importance tells how important the different channels are to the final classification.
+The table is read as written by `sample_raster`: comma separated, with a decimal point, the target in the first column and the features after it. For other tables, set `--separator` and `--decimal`, for example `--separator ";" --decimal ","`.
+
+Each run gets its own folder, `<out_folder>\<out_prefix>__<table>__<time>`:
+
+| File | Content |
+|------|---------|
+| `model.pkl` | The model, fitted on all the data. Used by `predict` |
+| `label_map.txt` | The class names in the order of the model |
+| `metrics.json` | Scores over all folds and for each fold, scores per class, the confusion matrix, and the options of the run |
+| `metrics.png` | Scores and number of samples per class |
+| `confusion.png` | Confusion matrix |
+| `permutation_importance.png` | Importance of the features (`.csv` with `--save_permutation_importance`) |
+| `predictions.csv` | True and predicted class of every tested sample |
+| `run.log` | What was printed to the command line |
+
+The scores are also printed, with their standard deviation over the folds. Permutation importance tells how important the different channels are to the final classification.
 
 The fonts of the output graphs can be changed with the parameters
 
@@ -82,7 +95,7 @@ The fonts of the output graphs can be changed with the parameters
 --classification_report_fonts "22,20,20"
 ```
 
-This script produces a `.pkl` file that contains the model. This is used in the final raster classification.
+A `.pkl` file runs code when it is loaded, so only use models you trust.
 
 If your dataset has a lot of classes, the output rasters can be very large, as they have as many channels as your training data has classes. You can reduce the number of classes by removing classes that have less than X samples with the parameter `--remove_classes_smaller_than X`.
 
@@ -109,11 +122,9 @@ point-eo feature_selection `
     --input test_project\\samples\\s2_2018_lataseno__points_clc__corine.csv `
     --out_prefix demo_ `
     --out_folder test_project\\feature_selection `
-    --separator ',' `
-    --decimal '.' `
     --remove_classes_smaller_than 6 `
     --sequential_feature_selector `
-    --n_features 5 `
+    --n_features_to_select 5 `
     --direction 'forward' `
     --logistic_regression_coefficients
 ```
@@ -124,7 +135,7 @@ Classifying the entire raster is done with the `predict` command
 
 ```cmd
 point-eo predict ^
-    --model test_project\\analysis\\demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-13T10-51-44_model.pkl ^
+    --model test_project\\analysis\\demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-13T10-51-44\\model.pkl ^
     --input_raster data\\s2_2018_lataseno.tif ^
     --out_folder test_project\\predictions
 ```
@@ -133,7 +144,7 @@ If you only need part of the raster, pass a geometry file to the `--extent` para
 
 ```cmd
 point-eo predict ^
-    --model test_project\\analysis\\demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-13T10-51-44_model.pkl ^
+    --model test_project\\analysis\\demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-13T10-51-44\\model.pkl ^
     --input_raster data\\s2_2018_lataseno.tif ^
     --out_folder test_project\\predictions_extent ^
     --extent data\\demo_extent.shp
@@ -141,7 +152,7 @@ point-eo predict ^
 
 ## Outputs
 
-The outputs are Cloud Optimized GeoTIFFs in the grid and CRS of the input, named `<raster>__<model>` followed by:
+The outputs are Cloud Optimized GeoTIFFs in the grid and CRS of the input, named `<raster>__<model>` followed by one of the endings below. For a `model.pkl` made by `analysis`, `<model>` is the name of its run folder.
 
 | File | Content |
 |------|---------|
@@ -193,7 +204,7 @@ and CLC class 32 (sparsely vegetated areas) looks like this:
 
 ```cmd
 point-eo postprocess_prediction ^
-    --input_raster test_project\\predictions\\s2_2018_lataseno__demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-13T10-51-44_model_C.tif ^
+    --input_raster test_project\\predictions\\s2_2018_lataseno__demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-13T10-51-44_C.tif ^
     --out_folder test_project\\postprocess ^
     --class_table my_classes.csv
 ```
@@ -202,8 +213,8 @@ The class names are taken from the band names of the input. The bands can be ren
 
 ```cmd
 point-eo set_band_description ^
-    --input_raster test_project\\predictions\\s2_2018_lataseno__demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-13T10-51-44_model_C.tif ^
-    --label_map test_project\\analysis\\demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-13T10-51-44_label_map.txt
+    --input_raster test_project\\predictions\\s2_2018_lataseno__demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-13T10-51-44_C.tif ^
+    --label_map test_project\\analysis\\demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-13T10-51-44\\label_map.txt
 ```
 
 Final classification with paletted values corresponding to the most probable class:

@@ -54,9 +54,9 @@ File references are relative to `src/point_eo/scripts/`, in the code at the time
 | B27 | S2 | String class labels fail only *after* cross-validation, at `analysis.py:444` | Reproduced | No cast to `int`: labels keep the type pandas reads, so string labels work and numeric labels behave as in 0.1.0. Treating every label as a string would re-sort numeric classes (`1, 10, 2`), so that comes with the class codes in 0.2.0 (plan 03) | fixed 0.1.1 |
 | B28 | S2 | `--n_splits 1` is documented as a single split but raises | Reproduced | Implement with `train_test_split` or fix the help text | fixed 0.1.1 |
 | B29 | S2 | Fewer than 3 features gives `LinAlgError` (figure height 0, `analysis.py:487`) | Reproduced with 2 features | `max(3, n / 3)` | fixed 0.1.1 |
-| B30 | S2 | The default separator `;` and decimal `,` do not match what `sample_raster` writes; the error is an unrelated `n_splits` message | Reproduced | Default to `,` and `.`, and fail clearly if the table has one column. Changes behaviour: note it in the changelog | 04 |
-| B31 | S3 | `logging.basicConfig` works once per process and a stream handler is added on every call. ANSI colour codes end up in the log file | Reproduced: two runs in one process gave one log file | Module loggers, handlers set up and removed by the CLI | 04 |
-| B32 | S3 | `build_tpot` writes a temporary module into the working directory, leaves it there on errors, and can collide between parallel runs (`analysis.py:49-75`) | By reading | Delete `--tpot_model` and `build_tpot` with TPOT | 05 |
+| B30 | S2 | The default separator `;` and decimal `,` do not match what `sample_raster` writes; the error is an unrelated `n_splits` message | Reproduced | Default to `,` and `.`, and fail clearly if the table has one column. Changes behaviour: note it in the changelog | fixed 0.2.0 |
+| B31 | S3 | `logging.basicConfig` works once per process and a stream handler is added on every call. ANSI colour codes end up in the log file | Reproduced: two runs in one process gave one log file | Module loggers, handlers set up and removed by the CLI | fixed 0.2.0 |
+| B32 | S3 | `build_tpot` writes a temporary module into the working directory, leaves it there on errors, and can collide between parallel runs (`analysis.py:49-75`) | By reading | Delete `--tpot_model` and `build_tpot` with TPOT | fixed 0.2.0 |
 
 ## CLI
 
@@ -64,4 +64,4 @@ File references are relative to `src/point_eo/scripts/`, in the code at the time
 |----|-----|-----|----------|-----|------|
 | B33 | S3 | `point-eo` without a command prints nothing and exits 0 | Reproduced | `required=True` on the subparsers | fixed 0.1.1 |
 | B34 | S3 | `if __name__ == "__main__": main()` in four modules calls `main` without its argument | By reading | Delete | fixed 0.1.1 |
-| B35 | S2 | `cli.py` imports every command, including `osgeo`. A pip install without GDAL cannot run any command | By reading | No command imports `osgeo` any more. A pip install has not been tested; lazy imports remain in plan 04 | fixed 0.2.0 |
+| B35 | S2 | `cli.py` imports every command, including `osgeo`. A pip install without GDAL cannot run any command | By reading | No command imports `osgeo` any more. Command modules import heavy libraries only when run. A pip install has not been tested | fixed 0.2.0 |

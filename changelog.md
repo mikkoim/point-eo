@@ -1,8 +1,26 @@
 ## 0.2.0 (unreleased)
 
-`predict` has been rewritten. **Its command line and outputs differ from 0.1.x**, and so do the outputs of `postprocess_prediction`. Models do not need to be retrained.
+`predict` has been rewritten. **Its command line and outputs differ from 0.1.x**, and so do the outputs of `postprocess_prediction`. Models do not need to be retrained. The training commands have new defaults and `analysis` a new output layout, and **TPOT is removed**.
 
-Command line:
+Training:
+
+- Removed: the `tpot_train` command and `analysis --tpot_model`, with the `tpot`, `xgboost` and `setuptools` dependencies. Pickled TPOT pipelines load only if TPOT is installed separately.
+- `analysis` and `feature_selection` read comma separated tables with a decimal point, as written by `sample_raster`. Before, the defaults were `;` and `,`: for such tables add `--separator ";" --decimal ","`.
+- A table with one column, or with a feature that is not a number, is an error that names the problem.
+- `analysis` writes each run into its own folder `<out_folder>/<out_prefix>__<table>__<time>/` with `model.pkl`, `label_map.txt`, `metrics.json`, `metrics.png`, `confusion.png`, `permutation_importance.png`, `predictions.csv` and `run.log`.
+- `metrics.json` is new. The results are also reported with their standard deviation over the folds and with macro F1, and a class with fewer samples than folds gives a warning.
+- The legend of the metrics figure is no longer cut off.
+- Each run has its own log file, without colour codes. The output is no longer coloured.
+
+All commands:
+
+- Old spellings that still work during 0.2.x, with a warning: `sample_raster --input` (now `--points`) and `feature_selection --n_features` (now `--n_features_to_select`).
+- Abbreviated arguments are not accepted.
+- `--version` and help texts for every command and argument. `--help` starts faster.
+- Python modules `point_eo.tables`, `training`, `evaluation`, `plots` and `importance`.
+- `predict` names the outputs of a `model.pkl` after its folder.
+
+Command line of `predict` and post-processing:
 
 - Removed: `--cell_size`, `--cell_buffer`, `--crs`, `--start_index` and `--calculate_empty`. The raster is processed in tiles whose size (`--tile_size`, in pixels) is chosen automatically, the CRS comes from the input, and an interrupted run continues when the same command is run again.
 - New: `--outputs`, `--class_table`, `--workers`, `--memory_mb`, `--tile_size`, `--nodata`, `--assign_crs`, `--overwrite`, `--keep_tiles`.

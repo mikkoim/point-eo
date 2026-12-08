@@ -2,8 +2,7 @@
 Classifies a raster: probabilities, classes and confidence
 """
 
-from point_eo.inference import OUTPUTS, predict_raster
-from point_eo.scripts.common import FORMAT_NOTE, log_to_stderr
+from point_eo.scripts.common import FORMAT_NOTE, log_handlers
 
 
 def output_list(value):
@@ -11,7 +10,13 @@ def output_list(value):
 
 
 def add_args(subparser):
-    parser = subparser.add_parser("predict")
+    parser = subparser.add_parser(
+        "predict",
+        help="Classify a raster with a trained model",
+        description="Classifies a raster tile by tile and writes Cloud Optimized "
+        "GeoTIFFs of probabilities, classes and confidence.",
+    )
+    parser.set_defaults(func=main)
     parser.add_argument("--model", required=True, help="Location of pickled model")
     parser.add_argument(
         "--input_raster", required=True, help="The input raster to be classified"
@@ -20,7 +25,6 @@ def add_args(subparser):
     parser.add_argument(
         "--outputs",
         type=output_list,
-        default=list(OUTPUTS),
         help="Comma separated list of the rasters to write: proba (one band per "
         "class), class and confidence. Default all three",
     )
@@ -84,15 +88,17 @@ def add_args(subparser):
 
 
 def main(args):
+    from point_eo.inference import OUTPUTS, predict_raster
+
     if args.verbose:
         print(FORMAT_NOTE)
-    with log_to_stderr(args.verbose):
+    with log_handlers(args.verbose):
         result = predict_raster(
             args.model,
             args.input_raster,
             args.out_folder,
             extent=args.extent,
-            outputs=args.outputs,
+            outputs=OUTPUTS if args.outputs is None else args.outputs,
             class_table=args.class_table,
             tile_size=args.tile_size,
             workers=args.workers,

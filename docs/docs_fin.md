@@ -34,7 +34,7 @@ ogrinfo E:\Inputs\reference\koealat_20_22_220222_b10m_9feas_cl.shp -ro -al -nomd
 1. Poimitaan lähtödatasta koealapisteiden perusteella taulukko:
 
 point-eo sample_raster ^
-    --input data\\pointEO_testdata\\points_clc.geojson ^
+    --points data\\pointEO_testdata\\points_clc.geojson ^
     --input_raster data\\pointEO_testdata\\s2_2018_lataseno.tif ^
     --target corine ^
     --out_folder testi\\demo\\suot
@@ -48,7 +48,7 @@ Parametri `--rename_target NIMI` vaihtaa target-muuttujan sarakkeen tarvittaessa
 Geometriat tallentuvat oletuksena geojson-modossa. Parametrilla `--shp` ulostulo tallentuu shapefilena.
 
 Nyt taulukko on tiedostossa
-sampling\\s2_2018_lataseno__points_clc__corine.tif
+sampling\\s2_2018_lataseno__points_clc__corine.csv
 
 2. Ajetaan random-forest koulutus ja analyysi tälle taulukolle
 
@@ -56,11 +56,13 @@ point-eo analysis ^
     --input sampling\\s2_2018_lataseno__points_clc__corine.csv ^
     --out_prefix demo_rf ^
     --out_folder models\\demo_rf ^
-    --separator , ^
-    --decimal . ^
     --remove_classes_smaller_than 6
 
-Mallin tarkkuusmetriikat ja muut tiedot tulostetaan komentoriville ja kuvat tallennetaan tiedostoihin.
+Taulukko luetaan `sample_raster`-komennon muodossa (pilkku erottimena, desimaalipiste, kohdeluokka ensimmäisessä sarakkeessa). Muille taulukoille annetaan `--separator` ja `--decimal`.
+
+Mallin tarkkuusmetriikat ja muut tiedot tulostetaan komentoriville. Jokainen ajo saa oman kansion
+`<out_folder>\<out_prefix>__<taulukko>__<aika>`, jossa ovat malli (`model.pkl`), luokkien nimet (`label_map.txt`),
+metriikat (`metrics.json`), kuvat, ennusteet (`predictions.csv`) ja loki (`run.log`).
 Tulostettavien kuvaajien fonttikokoja voi muuttaa parametereilla
 ```cmd
 --confusion_matrix_fonts "22,20,20"
@@ -73,7 +75,7 @@ Tulostettavien kuvaajien fonttikokoja voi muuttaa parametereilla
 Tulkinta suoritetaan `predict`-komennolla ja siihen tarvitaan malli, joka on tallennettu `analysis`-skriptillä .pkl-muodossa
 
 point-eo predict ^
-    --model models\\demo_rf\\demo_rf__s2_2018_lataseno__points_clc__corine__2023-06-06T15-16-10_model.pkl ^
+    --model models\\demo_rf\\demo_rf__s2_2018_lataseno__points_clc__corine__2023-06-06T15-16-10\\model.pkl ^
     --input_raster data\\s2_2018_lataseno.tif ^
     --extent data\\demo_extent.shp ^
     --out_folder predictions\\demo_tulkinta
@@ -101,6 +103,6 @@ Jos ajo keskeytyy, aja sama komento uudelleen: valmiita ruutuja ei lasketa uudes
 Luokka- ja varmuusrasterit voidaan tehdä uudelleen todennäköisyysrasterista:
 
 point-eo postprocess_prediction ^
-    --input_raster predictions\\demo_tulkinta\\s2_2018_lataseno__demo_rf__s2_2018_lataseno__points_clc__corine__2023-06-06T15-16-10_model_C.tif ^
+    --input_raster predictions\\demo_tulkinta\\s2_2018_lataseno__demo_rf__s2_2018_lataseno__points_clc__corine__2023-06-06T15-16-10_C.tif ^
     --out_folder predictions\\demo_jalkikasittely ^
     --class_table luokat.csv

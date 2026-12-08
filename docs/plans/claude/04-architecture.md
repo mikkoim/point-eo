@@ -1,5 +1,15 @@
 # 04. Architecture
 
+## Status: steps 1–3 done (2026-12-08)
+
+- Commands register with `set_defaults(func=...)` and import heavy libraries in the function. `--help` went from 1.8 s to 0.6 s.
+- Old spellings are rewritten in `cli.rename_deprecated` before parsing, from `ALIASES` in the command module, so they do not appear in `--help`.
+- `tables.py`, `training.py`, `evaluation.py`, `plots.py` and `importance.py` (permutation importance only).
+- `scripts/` is not yet renamed to `cli/`: do it when `sample_raster` and `feature_selection` are thin (step 5).
+- `analysis` writes a run folder. `predict` names the outputs of a `model.pkl` after that folder.
+- Not done from "Training table": `--target` and `--features`. They are needed for spatial cross-validation.
+- Not done: `__version__` from `importlib.metadata`.
+
 ## Problems
 
 - **No library layer.** Logic lives in `main(args)` functions that take an `argparse.Namespace`, print, plot, write files and call `exit()`. The README promises a library, but only helper functions inside CLI modules are reusable.

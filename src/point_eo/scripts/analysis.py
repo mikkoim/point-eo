@@ -1,478 +1,209 @@
-import pickle
-import sys
-from datetime import datetime
-import logging
+"""
+Cross-validates and fits a random forest on a training table
+"""
 
-import matplotlib.pyplot as plt
-import numpy as np
-import pandas as pd
-import seaborn as sns
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.inspection import permutation_importance
-from sklearn.metrics import (
-    accuracy_score,
-    classification_report,
-    confusion_matrix,
-    f1_score,
-    precision_score,
-)
-from sklearn.model_selection import StratifiedKFold, StratifiedShuffleSplit
+import argparse
+import json
+import logging
+import pickle
+from datetime import datetime
 from pathlib import Path
 
+from point_eo.scripts.common import (
+    add_table_args,
+    load_table,
+    log_handlers,
+    positive_int,
+)
 
-def add_rf_args(parser):
-    parser.add_argument(
-        "--n_estimators",
-        type=int,
-        default=100,
-        help="The number of trees in the forest.",
-    )
-    parser.add_argument(
-        "--criterion",
-        type=str,
-        default="gini",
-        help="The function to measure the quality of a split. "
-        "{“gini”, “entropy”, “log_loss”}, default=”gini”",
-    )
-    parser.add_argument(
-        "--max_depth",
-        type=int,
-        default=None,
-        help="The maximum depth of the tree. If None, "
-        "then nodes are expanded until all leaves are pure "
-        "or until all leaves contain less than min_samples_split samples.",
-    )
-    return parser
+logger = logging.getLogger(__name__)
 
 
-def build_rf(args):
-    rf = RandomForestClassifier(
-        n_estimators=args.n_estimators,
-        criterion=args.criterion,
-        max_depth=args.max_depth,
-        random_state=args.random_seed,
-        n_jobs=-1,
-    )
-    return rf
-
-
-def evaluate_rf(clf, X_test, y_test, confmat=False):
-    y_pred = clf.predict(X_test)
-    if confmat:
-        plt.figure()
-        sns.heatmap(confusion_matrix(y_test, y_pred, normalize="true"))
-
-    acc = accuracy_score(y_test, y_pred)
-    prec = precision_score(y_test, y_pred, zero_division=0, average="weighted")
-    f1 = f1_score(y_test, y_pred, zero_division=0, average="weighted")
-    logging.info(f"Accuracy: {acc:.3f}\nPrecision: {prec:.3f}\nF1: {f1:.3f}")
-    return acc, prec, f1
-
-
-def array_to_longform(a, columns):
-    dfa = pd.DataFrame(data=a, columns=columns)
-    dfa = dfa.reset_index()
-    return dfa.melt(id_vars=["index"], ignore_index=False)
-
-
-def classification_reportX(
-    *args,
-    figsize=None,
-    fonts=(12, 10, 10),
-    rotate=True,
-    bbox_anchor=(1.15, 0.8),
-    **kwargs,
-):
-    """Extends classification report by adding an useful plot for the performance across classes"""
-    r = classification_report(*args, **kwargs, output_dict=True)
-    rdf0 = pd.DataFrame(r)
-    rdf = rdf0.T.iloc[:-3, :].sort_values("support", ascending=False)
-    fig, ax1 = plt.subplots(figsize=figsize)
-    ax2 = ax1.twinx()
-
-    xbar = range(len(rdf))
-    ax1.bar(xbar, rdf["support"], alpha=0.2)
-    ax2.plot(rdf["f1-score"], "ro", label="f1-score")
-    ax2.plot(rdf["precision"], "g*", label="precision", alpha=0.5)
-    ax2.plot(rdf["recall"], "b*", label="recall", alpha=0.5)
-
-    ax2.vlines(xbar, rdf["f1-score"], rdf["precision"], "g")
-    ax2.vlines(xbar, rdf["f1-score"], rdf["recall"], "b")
-
-    ax2.hlines(
-        rdf0["weighted avg"]["f1-score"],
-        0,
-        len(rdf),
-        color="r",
-        linestyle="--",
-        label="weighted f1-score",
-    )
-    ax2.hlines(
-        rdf0["macro avg"]["f1-score"],
-        0,
-        len(rdf),
-        color="r",
-        linestyle="-.",
-        label="macro f1-score",
-    )
-    ax2.hlines(
-        rdf0["accuracy"]["recall"],
-        0,
-        len(rdf),
-        color="b",
-        linestyle="--",
-        label="accuracy",
-    )
-
-    if rotate:
-        plt.setp(
-            ax1.get_xticklabels(),
-            rotation=45,
-            ha="right",
-            rotation_mode="anchor",
-            size=fonts[1],
+def font_sizes(value: str) -> tuple[int, int, int]:
+    try:
+        sizes = tuple(int(size) for size in value.split(","))
+    except ValueError:
+        sizes = ()
+    if len(sizes) != 3:
+        raise argparse.ArgumentTypeError(
+            f"must be three numbers like 12,10,10, not {value}"
         )
-
-    fig.legend(bbox_to_anchor=bbox_anchor, prop={"size": fonts[2]})
-
-    ax2.set_ylabel("Score", size=fonts[0])
-    ax1.set_ylabel("Support", size=fonts[0])
-    plt.setp(ax1.get_yticklabels(), size=fonts[0])
-    plt.setp(ax2.get_yticklabels(), size=fonts[0])
-
-    return classification_report(*args, **kwargs)
-
-
-def confusion_matrixX(
-    y_true, y_pred, classes, figsize=(15, 15), fonts=(18, 10, 18), rotate=True
-):
-    cm = confusion_matrix(y_true, y_pred, labels=classes, normalize="true")
-    fig, ax = plt.subplots(figsize=figsize)
-
-    mask = np.zeros_like(cm)
-    mask[cm == 0] = 1
-    sns.heatmap(
-        cm * 100,
-        annot=True,
-        annot_kws={"size": fonts[0]},
-        fmt=".0f",
-        cmap="YlGnBu",
-        xticklabels=classes,
-        yticklabels=classes,
-        mask=mask,
-        square=True,
-        cbar=False,
-        ax=ax,
-    )
-    ax.set_ylabel("True label", size=fonts[2])
-    ax.set_xlabel("Predicted label", size=fonts[2])
-    ax.yaxis.set_ticks_position("none")
-    ax.xaxis.set_ticks_position("none")
-
-    if rotate:
-        plt.setp(
-            ax.get_yticklabels(),
-            rotation=45,
-            ha="right",
-            rotation_mode="anchor",
-            size=fonts[1],
-        )
-        plt.setp(
-            ax.get_xticklabels(),
-            rotation=45,
-            ha="right",
-            rotation_mode="anchor",
-            size=fonts[1],
-        )
+    return sizes
 
 
 def add_args(subparser):
     parser = subparser.add_parser(
-        name="analysis",
-        description="This program trains a random forest model on a csv dataset and "
-        "prints useful information on model performance and feature importance. "
-        "It takes a csv-file as an input, where the first column "
-        "must be the target variable.",
+        "analysis",
+        help="Evaluate and train a random forest on a training table",
+        description="Cross-validates a random forest on a training table, saves "
+        "metrics and figures, and fits the final model on all the data. Each run "
+        "gets its own folder <out_folder>/<out_prefix>__<table>__<time>.",
     )
-
-    parser.add_argument(
-        "--input",
-        type=str,
-        required=True,
-        help="The csv-file containing the training data",
-    )
-    parser.add_argument(
-        "--out_folder",
-        type=str,
-        required=False,
-        default="model_fitting",
-        help="The output folder",
-    )
-    parser.add_argument(
-        "--out_prefix",
-        type=str,
-        required=True,
-        help="The prefix that is added to saved files and figures",
-    )
-    parser.add_argument(
-        "--separator",
-        type=str,
-        required=False,
-        default=";",
-        help="The csv separator character. Default ';'",
-    )
-    parser.add_argument(
-        "--decimal",
-        type=str,
-        required=False,
-        default=",",
-        help="The csv decimal character. Default ','",
-    )
+    parser.set_defaults(func=main)
+    add_table_args(parser)
     parser.add_argument(
         "--n_splits",
-        type=int,
+        type=positive_int,
         default=5,
         help="The number of cross-validation folds. If set as 1, calculates a single "
         "stratified train-test split with 20 %% of the data for testing. Default 5",
     )
     parser.add_argument(
-        "--remove_classes_smaller_than",
-        type=int,
-        required=False,
-        default=None,
-        help="Classes smaller than this value are removed. Default None",
-    )
-    parser.add_argument(
         "--no_permutation_importance",
-        default=False,
         action="store_true",
-        help="If this flag is set, no permutation importances are calculated",
+        help="Do not calculate permutation importances",
     )
     parser.add_argument(
-        "--random_seed",
-        type=int,
-        required=False,
-        default=None,
-        help="Random seed. Set a value for deterministic output.",
+        "--save_permutation_importance",
+        action="store_true",
+        help="Also save the permutation importances as a table",
     )
     parser.add_argument(
-        "--classification_report_fonts", type=str, required=False, default="12,10,10"
+        "--classification_report_fonts",
+        type=font_sizes,
+        default="12,10,10",
+        help="Font sizes of the metrics figure: axis labels, class names, legend. "
+        "Default 12,10,10",
     )
     parser.add_argument(
-        "--confusion_matrix_fonts", type=str, required=False, default="18,10,18"
+        "--confusion_matrix_fonts",
+        type=font_sizes,
+        default="18,10,18",
+        help="Font sizes of the confusion matrix: numbers, class names, axis "
+        "labels. Default 18,10,18",
     )
     parser.add_argument(
-        "--save_permutation_importance", default=False, action="store_true",
-        help="If this flag is set, permutation importances are saved to a file"
+        "--n_estimators",
+        type=positive_int,
+        default=100,
+        help="The number of trees in the forest. Default 100",
     )
-    parser = add_rf_args(parser)
+    parser.add_argument(
+        "--criterion",
+        choices=["gini", "entropy", "log_loss"],
+        default="gini",
+        help="The function to measure the quality of a split. Default gini",
+    )
+    parser.add_argument(
+        "--max_depth",
+        type=positive_int,
+        help="The maximum depth of the trees. Default: no limit",
+    )
+
+
+def make_run_dir(out_folder: Path, name: str) -> Path:
+    """Creates a new folder, numbering it if the name is taken"""
+    out_folder.mkdir(parents=True, exist_ok=True)
+    path, number = out_folder / name, 1
+    while True:
+        try:
+            path.mkdir()
+            return path
+        except FileExistsError:
+            number += 1
+            path = out_folder / f"{name}_{number}"
 
 
 def main(args):
-    uid = datetime.now().strftime("%Y-%m-%dT%H-%M-%S")
-
-    # Logging
-    input_stem = Path(args.input).stem
-
-    out_folder = Path(args.out_folder)
-    out_folder.mkdir(parents=True, exist_ok=True)
-    out_stem = f"{args.out_prefix}__{input_stem}__{uid}"
-
-    logging.basicConfig(
-        filename=out_folder / f"{out_stem}.log",
-        filemode="w",
-        format="%(message)s",
-        level=logging.INFO,
+    timestamp = datetime.now().strftime("%Y-%m-%dT%H-%M-%S")
+    run_dir = make_run_dir(
+        Path(args.out_folder),
+        f"{args.out_prefix}__{Path(args.input).stem}__{timestamp}",
     )
-    logging.getLogger().addHandler(logging.StreamHandler())
+    with log_handlers(log_file=run_dir / "run.log"):
+        run(args, run_dir, timestamp)
 
-    # strings for colored output
-    if sys.platform == "win32":
-        green = red = blue = bold = RESET = ""
-    else:
-        green = "\033[92m"
-        red = "\033[91m"
-        blue = "\033[94m"
-        bold = "\x1B[1m"
-        RESET = "\x1b[0m"
 
-    # Read the csv
-    logging.info(f"Input csv: {args.input}")
-    logging.info("Model: RF")
+def run(args, run_dir: Path, timestamp: str):
+    import numpy as np
+    import pandas as pd
+    import sklearn
 
-    if Path(args.input).suffix == ".shp":
-        raise Exception("You are trying to pass a shp file as input")
+    from point_eo import __version__, evaluation, plots, training
 
-    df = pd.read_csv(args.input, sep=args.separator, decimal=args.decimal)
+    table, removed = load_table(args)
+    X = table.features.to_numpy()
+    y = table.target.to_numpy()
 
-    dfX = df.iloc[:, 1:]
-    dfY = df.iloc[:, 0]
-    if dfY.isna().any():
-        raise ValueError(
-            f"{dfY.isna().sum()} rows have no value in the target column {dfY.name}"
-        )
-    # Class labels are strings, also when they are numbers
-    dfY = dfY.astype(str)
-    feature_names = dfX.columns
-
-    # Print column info
-    logging.info("\n\n### Data info ###\n")
-    logging.info(bold + green + "Columns. First one is chosen as target" + RESET)
-    logging.info("Index\t\tColumn")
-    logging.info(green + f"{0}\t\t{dfY.name}")
-    for i, col in enumerate(df.columns[1:]):
-        logging.info(blue + f"{i+1}\t\t{col}" + RESET)
-    logging.info("\n")
-    logging.info(f"Shape of data table:\nrows: {df.shape[0]}\ncolumns: {df.shape[1]}")
-
-    # If argument 'remove_small_classes' is set as 'True', remove classes smaller than the value
-
-    if args.remove_classes_smaller_than:
-        logging.info(
-            bold
-            + red
-            + f"\nREMOVING CLASSES SMALLER THAN {args.remove_classes_smaller_than} SAMPLES"
-            + RESET
-        )
-        drop_classes = dfY.value_counts()[
-            dfY.value_counts() < args.remove_classes_smaller_than
-        ].index.values
-        drop_series = ~dfY.isin(drop_classes)
-        logging.info(drop_classes)
-
-        dfY = dfY.loc[drop_series]
-        dfX = dfX.loc[drop_series, :]
-
-    logging.info(bold + green + "\nTarget class distribution" + RESET)
-    logging.info("label\tcount")
-    logging.info(dfY.value_counts())
-    logging.info("\n")
-
-    # Convert to numpy arrays for processing
-    X = dfX.to_numpy()
-    y = dfY.to_numpy()
-
-    y_true = []
-    y_pred = []
-
-    # Initialize cross-validation
-    if args.n_splits == 1:
-        splitter = StratifiedShuffleSplit(
-            n_splits=1, test_size=0.2, random_state=args.random_seed
-        )
-    else:
-        splitter = StratifiedKFold(
-            n_splits=args.n_splits, shuffle=True, random_state=args.random_seed
-        )
-
-    logging.info(bold + red + "\n\n### Starting cross-validation ###\n" + RESET)
-
-    logging.info(bold + green + "Random forest parameters:" + RESET)
-    model = build_rf(args)
-    logging.info(str(model.get_params()))
-
-    # Perform cross validation with intermediate outputs
-    dfs = []
-    for i, (train, test) in enumerate(splitter.split(X, y)):
-        X_train = X[train, :]
-        X_test = X[test, :]
-        y_train = y[train]
-        y_test = y[test]
-
-        logging.info(blue + f"\nFold {i}:" + RESET)
-        model = build_rf(args)
-        model.fit(X_train, y_train)
-
-        acc, prec, f1 = evaluate_rf(model, X_test, y_test)
-
-        y_pred_fold = model.predict(X_test)
-        y_true.append(y_test)
-        y_pred.append(y_pred_fold)
-
-        if args.no_permutation_importance:
-            continue
-
-        # Calculate permutation importance
-        result = permutation_importance(
-            model,
-            X_test,
-            y_test,
-            n_repeats=10,
-            random_state=42,
-            n_jobs=-1,
-            scoring="f1_weighted",
-        )
-        dfmelt_perm = array_to_longform(result.importances.T, feature_names)
-        dfmelt_perm["fold"] = i
-        dfmelt_perm = dfmelt_perm.rename(columns={"index": "repetition"})
-        dfs.append(dfmelt_perm)
-
-    y_true = np.concatenate(y_true)
-    y_pred = np.concatenate(y_pred)
-    classes = np.unique(y)
-    pred_df = pd.DataFrame({"y_true": y_true, "y_pred": y_pred})
-
-    logging.info(bold + green + f"\nOverall results:")
-    logging.info(
-        f"Accuracy: {accuracy_score(y_true, y_pred):.3f}\n"
-        + f"Precision: {precision_score(y_true, y_pred, zero_division=0, average='weighted'):.3f}\n"
-        + f"F1: {f1_score(y_true, y_pred, zero_division=0, average='weighted'):.3f}"
+    model = training.build_random_forest(
+        n_estimators=args.n_estimators,
+        criterion=args.criterion,
+        max_depth=args.max_depth,
+        random_state=args.random_seed,
     )
-    logging.info(RESET)
+    logger.info("Random forest parameters: %s\n", model.get_params())
 
-    # Plotting reports
-    cr_fonts = tuple(map(int, args.classification_report_fonts.split(",")))
-    cm_fonts = tuple(map(int, args.confusion_matrix_fonts.split(",")))
+    logger.info("Cross-validation")
+    cv = training.cross_validate(
+        model,
+        X,
+        y,
+        n_splits=args.n_splits,
+        random_state=args.random_seed,
+        importance_repeats=0 if args.no_permutation_importance else 10,
+    )
+    metrics = evaluation.evaluate(cv)
 
-    logging.info(
-        classification_reportX(
-            y_true,
-            y_pred,
-            zero_division=0,
-            figsize=(12, 5),
-            fonts=cr_fonts,
-        )
+    overall, std = metrics["overall"], metrics["fold_std"]
+    logger.info("\nOverall results (standard deviation over the folds):")
+    logger.info("Accuracy: %.3f (%.3f)", overall["accuracy"], std["accuracy"])
+    logger.info(
+        "Precision: %.3f (%.3f)",
+        overall["precision_weighted"],
+        std["precision_weighted"],
+    )
+    logger.info("F1: %.3f (%.3f)", overall["f1_weighted"], std["f1_weighted"])
+    logger.info("Macro F1: %.3f (%.3f)\n", overall["f1_macro"], std["f1_macro"])
+    logger.info(evaluation.report(cv.y_true, cv.y_pred))
+
+    title = f"Name: {args.out_prefix}\nDataset: {args.input}\nTimestamp: {timestamp}"
+    plots.class_scores_figure(
+        metrics, title=title, fonts=args.classification_report_fonts
+    ).savefig(run_dir / "metrics.png", bbox_inches="tight")
+    plots.confusion_figure(
+        metrics, title=title, fonts=args.confusion_matrix_fonts
+    ).savefig(run_dir / "confusion.png")
+    pd.DataFrame({"y_true": cv.y_true, "y_pred": cv.y_pred}).to_csv(
+        run_dir / "predictions.csv", index=False
     )
 
-    plt.title(f"Name: {args.out_prefix}\nDataset: {args.input} \nTimestamp: {uid}")
-    outname = out_folder / f"{out_stem}_metrics.png"
-    plt.savefig(outname)
-    logging.info(green + f"Saved classification figure to {outname}" + RESET + "\n")
-
-    confusion_matrixX(y_true, y_pred, classes, fonts=cm_fonts)
-    plt.title(f"Name: {args.out_prefix}\nDataset: {args.input} \nTimestamp: {uid}")
-    outname = out_folder / f"{out_stem}_confusion.png"
-    plt.savefig(outname)
-    logging.info(green + f"Saved confusion matrix to {outname}" + RESET + "\n")
-
-    outname = out_folder / f"{out_stem}_predictions.csv"
-    pred_df.to_csv(outname, index=False)
-    logging.info(green + f"Saved predictions to {outname}" + RESET + "\n")
-
-    # Permutation importance
     if not args.no_permutation_importance:
-        dfmelt_perm = pd.concat(dfs)
-        plt.figure(figsize=(5, max(3, len(feature_names) // 3)))
-        sns_plot = sns.boxplot(data=dfmelt_perm, x="value", y="variable")
-        plt.title(
-            f"Name: {args.out_prefix}\nDataset: {args.input} \nTimestamp: {uid}"
+        importances = pd.concat(
+            pd.DataFrame(fold.importances.T, columns=table.feature_names)
+            .rename_axis("repetition")
+            .reset_index()
+            .melt(id_vars="repetition")
+            .assign(fold=i)
+            for i, fold in enumerate(cv.folds)
         )
-        outname = out_folder / f"{out_stem}_permutation_importance"
-        plt.tight_layout()
-        sns_plot.get_figure().savefig(f"{outname}.png")
-        logging.info(green + f"Saved permutation importance to {outname}.png" + RESET)
+        plots.importance_figure(importances, title=title).savefig(
+            run_dir / "permutation_importance.png"
+        )
         if args.save_permutation_importance:
-            dfmelt_perm.to_csv(f"{outname}.csv", index=False)
-            logging.info(
-                green + f"Saved permutation importance to {outname}.csv" + RESET
-            )
+            importances.to_csv(run_dir / "permutation_importance.csv", index=False)
 
-    # Fit the final model
+    labels, counts = np.unique(y, return_counts=True)
+    metrics.update(
+        samples=dict(zip(labels.tolist(), counts.tolist())),
+        removed_classes=removed,
+        features=table.feature_names,
+        options={k: v for k, v in vars(args).items() if k not in ("func", "command")},
+        versions={
+            "point-eo": __version__,
+            "scikit-learn": sklearn.__version__,
+            "numpy": np.__version__,
+        },
+        timestamp=timestamp,
+    )
+    (run_dir / "metrics.json").write_text(
+        json.dumps(metrics, indent=2), encoding="utf-8"
+    )
+
+    # The final model is fitted on all the data
     model.fit(X, y)
-    outname = out_folder / f"{out_stem}_model.pkl"
-    pickle.dump(model, open(outname, "wb"))
-
-    logging.info(f"Saved model to {outname}")
-
-    with open(out_folder / f"{out_stem}_label_map.txt", "w", encoding="utf-8") as f:
-        f.writelines([str(x) + "\n" for x in model.classes_])
+    with open(run_dir / "model.pkl", "wb") as f:
+        pickle.dump(model, f)
+    (run_dir / "label_map.txt").write_text(
+        "".join(f"{name}\n" for name in model.classes_), encoding="utf-8"
+    )
+    logger.info("\nSaved the model, metrics and figures to %s", run_dir)

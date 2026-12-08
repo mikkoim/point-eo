@@ -1,37 +1,73 @@
+"""The `point-eo` command.
+
+Every module in `point_eo.scripts` has `add_args(subparsers)`, which registers
+the command and sets its `func`. The modules import only the standard library
+at the top, so that parsing arguments does not load the heavy libraries.
+"""
+
 import argparse
-from point_eo.scripts import sample_raster, analysis, feature_selection, predict, set_band_description, postprocess_prediction
+import sys
+from functools import partial
+
+from point_eo import __version__
+from point_eo.scripts import (
+    analysis,
+    feature_selection,
+    postprocess_prediction,
+    predict,
+    sample_raster,
+    set_band_description,
+)
+
+COMMANDS = {
+    "sample_raster": sample_raster,
+    "analysis": analysis,
+    "feature_selection": feature_selection,
+    "predict": predict,
+    "set_band_description": set_band_description,
+    "postprocess_prediction": postprocess_prediction,
+}
 
 
 def build_parser():
-    parser = argparse.ArgumentParser(prog="point-eo")
-    subparsers = parser.add_subparsers(
-        title="Available commands", dest="script", required=True
+    parser = argparse.ArgumentParser(prog="point-eo", allow_abbrev=False)
+    parser.add_argument(
+        "--version", action="version", version=f"%(prog)s {__version__}"
     )
-
-    sample_raster.add_args(subparsers)
-    analysis.add_args(subparsers)
-    feature_selection.add_args(subparsers)
-    predict.add_args(subparsers)
-    set_band_description.add_args(subparsers)
-    postprocess_prediction.add_args(subparsers)
+    subparsers = parser.add_subparsers(
+        title="Available commands",
+        dest="command",
+        required=True,
+        parser_class=partial(argparse.ArgumentParser, allow_abbrev=False),
+    )
+    for module in COMMANDS.values():
+        module.add_args(subparsers)
     return parser
 
 
-def main(argv=None):
-    args = build_parser().parse_args(argv)
+def rename_deprecated(argv):
+    """Replaces the old spellings of arguments, with a warning.
 
-    if args.script == "sample_raster":
-        sample_raster.main(args)
-    elif args.script == "analysis":
-        analysis.main(args)
-    elif args.script == "feature_selection":
-        feature_selection.main(args)
-    elif args.script == "predict":
-        predict.main(args)
-    elif args.script == "set_band_description":
-        set_band_description.main(args)
-    elif args.script == "postprocess_prediction":
-        postprocess_prediction.main(args)
+    The old names are listed in `ALIASES` of the command module and are removed
+    after 0.2.x.
+    """
+    aliases = getattr(COMMANDS.get(argv[0] if argv else None), "ALIASES", {})
+    renamed = []
+    for arg in argv:
+        flag, equals, value = arg.partition("=")
+        if flag in aliases:
+            print(
+                f"Warning: {flag} is deprecated, use {aliases[flag]}", file=sys.stderr
+            )
+            arg = aliases[flag] + equals + value
+        renamed.append(arg)
+    return renamed
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else list(argv)
+    args = build_parser().parse_args(rename_deprecated(argv))
+    args.func(args)
 
 
 if __name__ == "__main__":

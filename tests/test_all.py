@@ -49,7 +49,7 @@ def demo_label_map(tmp_path):
 
 def test_sample_raster():
     test_args = ["sample_raster",
-                 "--input", str(ROOT / "data/points_clc.geojson"),
+                 "--points", str(ROOT / "data/points_clc.geojson"),
                  "--input_raster", DEMO_RASTER,
                  "--target", "corine",
                  "--out_folder", "test_project/samples"]
@@ -91,7 +91,7 @@ def test_feature_selection():
                  "--decimal", ".",
                  "--remove_classes_smaller_than", "6",
                 "--sequential_feature_selector",
-                "--n_features", "5",
+                "--n_features_to_select", "5",
                 "--direction", "forward",
                 "--logistic_regression_coefficients"]
     parser = get_parser()

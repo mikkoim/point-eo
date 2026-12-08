@@ -6,14 +6,14 @@
 |-----|---------|-------------|
 | `scikit-learn<1.6` | Committed test pickles | Train test models in fixtures ([plan 01](01-tests-and-tooling.md)) |
 | `scikit-learn<1.8` | `liblinear` on multiclass in `feature_selection` | One-vs-rest wrapper ([plan 05](05-ml-methodology.md)) |
-| `tpot<1`, `setuptools<82` | TPOT 0.12 and `stopit` | Remove TPOT ([plan 05](05-ml-methodology.md)) |
 | `requires-python <3.13` | Probably the above | Retest after lifting them |
 
 Old `.pkl` models do not need to keep loading. Say in the changelog that they must be retrained; the model bundle ([plan 04](04-architecture.md)) records versions so later mismatches give a clear error.
 
 ## Dependencies
 
-- `scipy` is not imported by the package. `xgboost` is not either, and can go with TPOT.
+- `scipy` is not imported by the package.
+- Done: `tpot`, `xgboost` and `setuptools` went with TPOT (2026-12-08).
 - Since [plan 03](03-prediction-pipeline.md), the package does not import `dask`, `rioxarray` or `xarray`. Remove `dask`; `rioxarray` and `xarray` are only used by the notebook. They are still listed.
 - No command needs `osgeo` or `gdalbuildvrt` (`osgeo` is optional, for the raster attribute table), so `pip install point-eo` should work, since rasterio wheels bundle GDAL. Check this on a clean machine before changing the README.
 - Give the remaining dependencies lower bounds in `[project]`. Check in CI that a pip install of the built wheel runs.

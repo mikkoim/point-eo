@@ -10,7 +10,7 @@ BAND_COLUMNS = [f"band{i}" for i in range(BANDS)]
 def sample(points, raster, out_folder, *extra):
     run_cli(
         "sample_raster",
-        "--input", points,
+        "--points", points,
         "--input_raster", raster,
         "--target", "target",
         "--out_folder", out_folder,

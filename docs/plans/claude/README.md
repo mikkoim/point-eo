@@ -6,7 +6,8 @@ Analysis of the `dev` branch at `e957f20`, 2026-12-08.
 
 - **0.1.1 (2026-12-08):** plan 01 steps 1–3 and the *now* items of plan 02, plus B16. CI passes on Linux and Windows.
 - **0.2.0 (unreleased, 2026-12-08):** plan 03, the `predict` rewrite, on `dev`. Not yet pushed, so CI has not run it on Windows.
-- **Next:** plan 04, one command at a time, together with the related items of plan 05.
+- **0.2.0, continued (2026-12-08):** TPOT removed, and steps 1–3 of plan 04 (CLI, `tables.py`, `analysis` split) with the reporting items of plan 05.
+- **Next:** plan 04, steps 4–6 (model bundle, moving the rest, public API), with the feature importance items of plan 05.
 
 ## Summary
 
@@ -58,12 +59,14 @@ Steps 3–5 change outputs or flags and belong in a 0.2.0 release with a migrati
 - `predict --cell_size`, `--cell_buffer`, `--crs`, `--start_index` and `--calculate_empty` are removed, without deprecated aliases.
 - The raster attribute table is written when the GDAL Python bindings are installed; they are not required.
 - `predict` writes probabilities, classes and confidence by default.
+- CLI flags may be renamed in 0.2.0; the old spellings work for one release as hidden aliases.
+- `analysis` writes each run into its own folder.
+- TPOT was removed before the architecture work, not after it.
 
 ### Open
 
 | Question | Affects | Recommendation |
 |----------|---------|----------------|
-| May CLI flags be renamed in 0.2.0? | 04 | Yes, with deprecated aliases for one release |
 | Is plain `pip install` (without conda) a goal? | 03, 06 | Yes. It becomes possible once `osgeo` and `gdalbuildvrt` are gone |
 | Rewrite git history to remove large files? | 06 | Only if everyone with a clone or fork agrees |
 

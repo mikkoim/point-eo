@@ -1,3 +1,4 @@
+import json
 import pickle
 
 import numpy as np
@@ -7,6 +8,11 @@ import pytest
 from conftest import CLASSES, run_cli
 
 NAMES = dict(zip(CLASSES, ["water", "birch forest", "mire"]))
+
+
+def run_dir(out_folder):
+    (folder,) = out_folder.iterdir()
+    return folder
 
 
 def analysis(table, tmp_path, *extra, name="run"):
@@ -19,19 +25,16 @@ def analysis(table, tmp_path, *extra, name="run"):
         "--input", csv,
         "--out_prefix", name,
         "--out_folder", out_folder,
-        "--separator", ",",
-        "--decimal", ".",
         "--n_estimators", 10,
         *extra,
     )
-    (model,) = out_folder.glob("*_model.pkl")
-    return pickle.loads(model.read_bytes())
+    return pickle.loads((run_dir(out_folder) / "model.pkl").read_bytes())
 
 
 def test_label_map_matches_model(tmp_path, training_table):
     model = analysis(training_table, tmp_path)
 
-    (label_map,) = (tmp_path / "run").glob("*_label_map.txt")
+    label_map = run_dir(tmp_path / "run") / "label_map.txt"
     assert label_map.read_text().splitlines() == [str(c) for c in model.classes_]
 
 
@@ -44,17 +47,13 @@ def test_random_seed_gives_same_model(tmp_path, training_table):
     np.testing.assert_array_equal(first.predict_proba(X), second.predict_proba(X))
 
 
-def outputs(folder, pattern):
-    return list(folder.glob(pattern))
-
-
 def test_string_labels(tmp_path, training_table):
     table = training_table.assign(target=training_table["target"].map(NAMES))
 
     model = analysis(table, tmp_path)
 
     assert list(model.classes_) == sorted(NAMES.values())
-    (predictions,) = outputs(tmp_path / "run", "*_predictions.csv")
+    predictions = run_dir(tmp_path / "run") / "predictions.csv"
     assert set(pd.read_csv(predictions)["y_true"]) == set(NAMES.values())
 
 
@@ -67,20 +66,144 @@ def test_numeric_labels_become_strings(tmp_path, training_table):
 def test_no_permutation_importance(tmp_path, training_table):
     analysis(training_table, tmp_path, "--no_permutation_importance")
 
-    assert not outputs(tmp_path / "run", "*_permutation_importance*")
+    assert not list(run_dir(tmp_path / "run").glob("permutation_importance*"))
 
 
 def test_single_split(tmp_path, training_table):
     analysis(training_table, tmp_path, "--n_splits", 1)
 
-    (predictions,) = outputs(tmp_path / "run", "*_predictions.csv")
+    predictions = run_dir(tmp_path / "run") / "predictions.csv"
     assert len(pd.read_csv(predictions)) == len(training_table) // 5
 
 
 def test_two_features(tmp_path, training_table):
     analysis(training_table[["target", "band0", "band1"]], tmp_path)
 
-    assert outputs(tmp_path / "run", "*_permutation_importance.png")
+    assert (run_dir(tmp_path / "run") / "permutation_importance.png").exists()
+
+
+def test_run_folder(tmp_path, training_table):
+    analysis(training_table, tmp_path, "--save_permutation_importance")
+
+    folder = run_dir(tmp_path / "run")
+    assert folder.name.startswith("run__table__")
+    assert sorted(path.name for path in folder.iterdir()) == [
+        "confusion.png",
+        "label_map.txt",
+        "metrics.json",
+        "metrics.png",
+        "model.pkl",
+        "permutation_importance.csv",
+        "permutation_importance.png",
+        "predictions.csv",
+        "run.log",
+    ]
+    importances = pd.read_csv(folder / "permutation_importance.csv")
+    assert list(importances.columns) == ["repetition", "variable", "value", "fold"]
+    assert len(importances) == 5 * 10 * 4  # folds, repetitions, features
+
+
+def test_metrics_match_predictions(tmp_path, training_table):
+    analysis(training_table, tmp_path, "--n_splits", 4)
+
+    folder = run_dir(tmp_path / "run")
+    metrics = json.loads((folder / "metrics.json").read_text())
+    predictions = pd.read_csv(folder / "predictions.csv", dtype=str)
+    correct = predictions["y_true"] == predictions["y_pred"]
+    classes = [str(c) for c in CLASSES]
+    assert metrics["classes"] == classes
+    assert metrics["features"] == list(training_table.columns[1:])
+    assert metrics["overall"]["accuracy"] == pytest.approx(correct.mean())
+    assert len(metrics["folds"]) == 4
+    accuracies = [fold["accuracy"] for fold in metrics["folds"]]
+    assert metrics["fold_mean"]["accuracy"] == pytest.approx(np.mean(accuracies))
+    assert metrics["fold_std"]["accuracy"] == pytest.approx(np.std(accuracies))
+    expected = pd.crosstab(predictions["y_true"], predictions["y_pred"])
+    expected = expected.reindex(index=classes, columns=classes, fill_value=0)
+    assert metrics["confusion_matrix"] == expected.to_numpy().tolist()
+    counts = training_table["target"].astype(str).value_counts()
+    assert metrics["samples"] == counts.to_dict()
+    assert {c: v["support"] for c, v in metrics["per_class"].items()} == (
+        counts.to_dict()
+    )
+
+
+def test_class_missing_from_the_test_split(tmp_path, training_table, caplog):
+    """The confusion matrix keeps a row for every class"""
+    rare = training_table[training_table["target"] == CLASSES[2]].head(2)
+    table = pd.concat(
+        [training_table[training_table["target"] != CLASSES[2]], rare]
+    )
+
+    analysis(table, tmp_path, "--n_splits", 3)
+
+    folder = run_dir(tmp_path / "run")
+    metrics = json.loads((folder / "metrics.json").read_text())
+    assert np.shape(metrics["confusion_matrix"]) == (3, 3)
+    assert "fewer than the 3 folds" in (folder / "run.log").read_text()
+
+
+def test_removed_classes_are_recorded(tmp_path, training_table):
+    rare = training_table[training_table["target"] == CLASSES[2]].head(3)
+    table = pd.concat(
+        [training_table[training_table["target"] != CLASSES[2]], rare]
+    )
+
+    model = analysis(table, tmp_path, "--remove_classes_smaller_than", 5)
+
+    metrics = run_dir(tmp_path / "run") / "metrics.json"
+    assert json.loads(metrics.read_text())["removed_classes"] == [str(CLASSES[2])]
+    assert list(model.classes_) == [str(c) for c in CLASSES[:2]]
+
+
+def test_runs_do_not_share_a_log_or_folder(tmp_path, training_table):
+    analysis(training_table, tmp_path)
+    csv = tmp_path / "table.csv"
+    for _ in range(2):
+        run_cli(
+            "analysis", "--input", csv, "--out_prefix", "again",
+            "--out_folder", tmp_path / "again", "--n_estimators", 5,
+        )
+
+    folders = [run_dir(tmp_path / "run"), *(tmp_path / "again").iterdir()]
+    assert len(folders) == 3
+    for folder in folders:
+        log = (folder / "run.log").read_text()
+        assert log.count("Overall results") == 1
+        assert "\x1b" not in log
+
+
+@pytest.mark.parametrize("command", ["analysis", "feature_selection"])
+def test_wrong_separator_raises(tmp_path, training_table, command):
+    csv = tmp_path / "table.csv"
+    training_table.to_csv(csv, index=False, sep=";", decimal=",")
+
+    with pytest.raises(ValueError, match="only one column"):
+        run_cli(
+            command, "--input", csv, "--out_prefix", "run",
+            "--out_folder", tmp_path / "out",
+        )
+
+
+def test_semicolon_separated_table(tmp_path, training_table):
+    csv = tmp_path / "table.csv"
+    table = training_table.assign(band0=training_table["band0"] + 0.5)
+    table.to_csv(csv, index=False, sep=";", decimal=",")
+
+    run_cli(
+        "analysis", "--input", csv, "--out_prefix", "run",
+        "--out_folder", tmp_path / "out", "--n_estimators", 5,
+        "--separator", ";", "--decimal", ",",
+    )
+
+    assert (run_dir(tmp_path / "out") / "model.pkl").exists()
+
+
+def test_wrong_decimal_raises(tmp_path, training_table):
+    table = training_table.assign(band1="1,5")
+
+    with pytest.raises(ValueError, match="not numbers: band1"):
+        analysis(table, tmp_path)
 
 
 def feature_selection(table, tmp_path, *extra):
@@ -92,8 +215,6 @@ def feature_selection(table, tmp_path, *extra):
         "--input", csv,
         "--out_prefix", "run",
         "--out_folder", out_folder,
-        "--separator", ",",
-        "--decimal", ".",
         "--random_seed", 0,
         "--logistic_regression_coefficients",
         *extra,

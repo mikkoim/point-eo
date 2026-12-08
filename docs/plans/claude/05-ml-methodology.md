@@ -15,6 +15,8 @@ On the demo data this made no measurable difference: accuracy 0.652 random, 0.64
 
 ### Reporting
 
+Done (2026-12-08): all four.
+
 - Report mean and spread over folds, not only pooled metrics.
 - Include macro F1 and per-class support in `metrics.json`; weighted averages hide rare classes.
 - Build the confusion matrix with explicit `labels=`, so tick labels cannot misalign when a class is missing from a fold (`analysis.py:446` takes them from the last fold's model).
@@ -34,11 +36,13 @@ The outputs are uncalibrated (the demo documentation says so). Optionally wrap t
 
 ## Performance of `analysis`
 
+Done (2026-12-08): the model runs with `n_jobs=1` during permutation importance.
+
 Permutation importance runs `n_jobs=-1` around a forest that also has `n_jobs=-1`. Parallelise one level only, and honour `--no_permutation_importance` (B22).
 
 ## AutoML: remove TPOT
 
-Decided 2026-12-08. Reasons: TPOT 0.12 forces `tpot<1` and (through `stopit`) `setuptools<82`, the result is Python source that `analysis` edits and `exec`s, and the reported accuracy is optimistic because the search saw part of the data it is scored on.
+Done 2026-12-08, without a replacement. Reasons: TPOT 0.12 forces `tpot<1` and (through `stopit`) `setuptools<82`, the result is Python source that `analysis` edits and `exec`s, and the reported accuracy is optimistic because the search saw part of the data it is scored on.
 
 Remove:
 

@@ -2,14 +2,17 @@
 Class and confidence rasters from a probability raster of predict
 """
 
-import rasterio as rio
-
-from point_eo.postprocess import postprocess_raster, read_label_map
-from point_eo.scripts.common import FORMAT_NOTE, log_to_stderr
+from point_eo.scripts.common import FORMAT_NOTE, log_handlers
 
 
 def add_args(subparser):
-    parser = subparser.add_parser("postprocess_prediction")
+    parser = subparser.add_parser(
+        "postprocess_prediction",
+        help="Make class and confidence rasters from a probability raster",
+        description="Makes the class and confidence rasters again from a "
+        "probability raster written by predict.",
+    )
+    parser.set_defaults(func=main)
     parser.add_argument(
         "--input_raster", required=True, help="Probability raster written by predict"
     )
@@ -29,12 +32,16 @@ def add_args(subparser):
 
 
 def main(args):
+    import rasterio as rio
+
+    from point_eo.postprocess import postprocess_raster, read_label_map
+
     print(FORMAT_NOTE)
     labels = None
     if args.label_map:
         with rio.open(args.input_raster) as src:
             labels = read_label_map(args.label_map, src.count)
-    with log_to_stderr():
+    with log_handlers():
         outputs = postprocess_raster(
             args.input_raster,
             args.out_folder,

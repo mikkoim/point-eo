@@ -1,31 +1,49 @@
-import geopandas as gpd
-import numpy as np
-import rasterio as rio
+"""
+Samples the bands of a raster at points
+"""
+
 from pathlib import Path
 from pprint import pprint
 
+ALIASES = {"--input": "--points"}
+
 
 def add_args(subparser):
-    parser = subparser.add_parser("sample_raster")
-    parser.add_argument("--input", type=str, required=True)
-    parser.add_argument("--input_raster", type=str, required=True)
-    parser.add_argument("--target", type=str, required=True, help="target column")
-    parser.add_argument(
-        "--rename_target", type=str, help="target column is renamed to this"
+    parser = subparser.add_parser(
+        "sample_raster",
+        help="Sample a raster at points into a training table",
+        description="Samples all bands of a raster at points. Writes a training "
+        "table (CSV) and the same rows with their geometry.",
     )
+    parser.set_defaults(func=main)
     parser.add_argument(
-        "--band_names", type=str, default=None, help="file with band names as rows"
+        "--points", required=True, help="Geometry file with the points and the target"
     )
+    parser.add_argument("--input_raster", required=True, help="Raster to sample")
+    parser.add_argument(
+        "--target", required=True, help="Column of the points with the class"
+    )
+    parser.add_argument("--rename_target", help="target column is renamed to this")
+    parser.add_argument("--band_names", help="file with band names as rows")
     parser.add_argument(
         "--dropna",
         type=float,
-        default=None,
         help="also drops points where all bands have this value. Points outside "
         "the raster or on its nodata value are always dropped",
     )
-    parser.add_argument("--out_prefix", type=str, default="")
-    parser.add_argument("--out_folder", type=str, default=".")
-    parser.add_argument("--shp", action="store_true")
+    parser.add_argument(
+        "--out_prefix", default="", help="Start of the names of the outputs"
+    )
+    parser.add_argument(
+        "--out_folder",
+        default=".",
+        help="Output folder. Default: the current folder",
+    )
+    parser.add_argument(
+        "--shp",
+        action="store_true",
+        help="Write the geometries as a Shapefile instead of GeoJSON",
+    )
 
 
 def sample_points(gdf, src):
@@ -34,6 +52,8 @@ def sample_points(gdf, src):
     Returns the values (points, bands) and a boolean array that is False for
     points outside the raster or where all bands are nodata.
     """
+    import numpy as np
+
     if gdf.crs is None:
         raise ValueError("The points have no CRS")
     if src.crs is None:
@@ -50,14 +70,17 @@ def sample_points(gdf, src):
 
 
 def main(args):
+    import geopandas as gpd
+    import rasterio as rio
+
     # Read files
-    gdf = gpd.read_file(args.input)
+    gdf = gpd.read_file(args.points)
     if args.target not in gdf.columns:
         raise ValueError(
-            f"No column '{args.target}' in {args.input}. "
+            f"No column '{args.target}' in {args.points}. "
             f"Columns: {', '.join(gdf.columns)}"
         )
-    print(f"Sampling raster {args.input_raster} using points from {args.input}")
+    print(f"Sampling raster {args.input_raster} using points from {args.points}")
 
     # Sample points
     with rio.open(args.input_raster) as src:
@@ -119,7 +142,7 @@ def main(args):
     df = gdf[[target] + bands]
 
     # Saving
-    shp_stem = Path(args.input).stem
+    shp_stem = Path(args.points).stem
     raster_stem = Path(args.input_raster).stem
 
     out_folder = Path(args.out_folder)

@@ -157,6 +157,14 @@ def load_model(model):
     return model, hashlib.sha256(pickle.dumps(model)).hexdigest()
 
 
+def model_name(path: str | Path) -> str:
+    """Names a model file in output names. model.pkl is named after its folder"""
+    path = Path(path).resolve()
+    if path.stem == "model" and path.parent.name:
+        return path.parent.name
+    return path.stem
+
+
 def tile_path(tiles_dir: Path, product: Product, window: Window) -> Path:
     return tiles_dir / f"{product.suffix}_{window.row_off:07d}_{window.col_off:07d}.tif"
 
@@ -337,7 +345,9 @@ def predict_raster(
         bit_depth: 8 or 16 bit probabilities
         nodata: value that marks nodata, instead of the mask of the raster
         assign_crs: CRS of the output, only for rasters without one
-        name: start of the output file names, default `<input>__<model>`
+        name: start of the output file names, default `<input>__<model>`, where
+            <model> is the file name of the model, or for `model.pkl` (as written
+            by `analysis`) the name of its folder
         overwrite: discard earlier outputs and tiles
         keep_tiles: do not delete the tiles after joining them
         progress: show a progress bar
@@ -365,7 +375,7 @@ def predict_raster(
     if name is None:
         name = Path(input_path).stem
         if isinstance(model, (str, Path)):
-            name = f"{name}__{Path(model).stem}"
+            name = f"{name}__{model_name(model)}"
     model, model_hash = load_model(model)
     if not hasattr(model, "predict_proba"):
         raise ValueError(f"The model {type(model).__name__} has no predict_proba")
