@@ -4,7 +4,7 @@ Analysis of the `dev` branch at `e957f20`, 2026-12-08.
 
 ## Status
 
-- **0.1.1 (2026-12-08):** plan 01 steps 1–3 and the *now* items of plan 02, plus B16. The CI workflow has not run yet.
+- **0.1.1 (2026-12-08):** plan 01 steps 1–3 and the *now* items of plan 02, plus B16. CI passes on Linux and Windows.
 - **Next:** plan 03. The four `xfail` tests in `tests/test_predict.py` are its acceptance tests.
 
 ## Summary
