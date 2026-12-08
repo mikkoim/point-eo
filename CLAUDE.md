@@ -10,7 +10,7 @@ The environment is managed with pixi; everything is configured in `pyproject.tom
 
 Runtime dependencies are listed twice: `[project] dependencies` (for pip users, without GDAL) and `[tool.pixi.dependencies]` (conda-forge, takes precedence). Add new ones to both.
 
-The `scikit-learn<1.6` limit is only there for the committed demo test model (`tests/data/models/`). In a scratch trial the model did run on 1.9.1, with a version warning, so the limit can be lifted by training that model in a fixture (plan 06).
+No dependency has an upper version limit; only Python has one (`<3.13`, not retested). Tests train their own models, so do not commit pickles.
 
 ## Commands
 
@@ -34,7 +34,7 @@ No linter or formatter is configured. CI (`.github/workflows/test.yml`) runs `pi
 - Known bugs are `xfail(strict=True)` tests: remove the mark together with the fix. There are none at the moment.
 - `test_training.py` covers `analysis` and `feature_selection`, `test_pipeline.py` the commands chained with default arguments.
 - `test_predict.py` tests the command (only its `predict()` helper depends on the output format), `test_inference.py` and `test_class_outputs.py` the library behind it.
-- `tests/test_all.py` (marked `slow`) are smoke tests on the demo data that only check that nothing raises. They unpickle models from `tests/data/models/`, which depend on the installed scikit-learn version.
+- `tests/test_all.py` (marked `slow`) are smoke tests on the demo data that only check that nothing raises. Their model is trained from the table in `tests/data/analysis/`.
 - Tests write only to temporary directories.
 
 ## Architecture

@@ -19,8 +19,7 @@ dependencies = [
     "pandas",
     "rasterio",
     "rioxarray",
-    # The committed test model of the demo data was made with 1.5
-    "scikit-learn>=1.5.2,<1.6",
+    "scikit-learn>=1.5.2",
     "scipy",
     "seaborn",
     "shapely",
@@ -56,7 +55,7 @@ numpy = "*"
 pandas = "*"
 rasterio = "*"
 rioxarray = "*"
-scikit-learn = ">=1.5.2,<1.6"
+scikit-learn = ">=1.5.2"
 scipy = "*"
 seaborn = "*"
 shapely = "*"

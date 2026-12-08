@@ -2,10 +2,11 @@
 
 ## Version pins
 
+Done 2026-12-08: the `scikit-learn` limits are lifted (1.9.1 locked) and the test models are trained in fixtures. With the same seed, the demo cross-validation gives the same predictions on 1.5.2 and 1.9.1.
+
 | Pin | Held by | How to lift |
 |-----|---------|-------------|
-| `scikit-learn<1.6` | Committed test pickles | Train test models in fixtures ([plan 01](01-tests-and-tooling.md)) |
-| `requires-python <3.13` | Probably the above | Retest after lifting them |
+| `requires-python <3.13` | Probably the limits lifted above | Retest with a newer Python |
 
 Old `.pkl` models do not need to keep loading. Say in the changelog that they must be retrained; the model bundle ([plan 04](04-architecture.md)) records versions so later mismatches give a clear error.
 
@@ -40,7 +41,7 @@ Remaining, with the rest of 0.2.0:
 
 Fix while the related code changes:
 
-- `data/demo_model.pkl` does not load with the locked scikit-learn, and nothing uses it any more (the notebook trains its own model). Delete it.
+- Done: `data/demo_model.pkl` is deleted.
 - `docs/demo.md`: mixes `cmd` (`^`) and PowerShell (backtick) line breaks; the TPOT evaluation command has no code fence; two sections are numbered 02.
 - `docs/docs_fin.md`: documents a `--output` flag that is now `--out_prefix`; refers to `rf_analysis.py`; names the sampled table `.tif` instead of `.csv`; contains machine-specific `E:\` paths.
 - `changelog.md`, 0.1.dev: says `predict` builds the grid from the extent bounds, but that code is commented out (`predict.py:283-287`).

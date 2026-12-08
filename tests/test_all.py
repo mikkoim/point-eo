@@ -1,10 +1,11 @@
 """Smoke tests of the commands on the demo data"""
 
+import pickle
 from pathlib import Path
 
 import pytest
 
-from point_eo import inference
+from point_eo import inference, tables, training
 from point_eo.cli import build_parser as get_parser
 from point_eo.scripts import (
     analysis,
@@ -20,10 +21,6 @@ pytestmark = pytest.mark.slow
 ROOT = Path(__file__).parent.parent
 DEMO_RASTER = str(ROOT / "data/s2_2018_lataseno.tif")
 TABLE = str(ROOT / "tests/data/analysis/s2_2018_lataseno__points_clc__corine.csv")
-MODELS = ROOT / "tests/data/models"
-RF_MODEL = str(
-    MODELS / "demo_rf__s2_2018_lataseno__points_clc__corine__2024-12-09T17-04-59_model.pkl"
-)
 
 
 @pytest.fixture(autouse=True)
@@ -32,11 +29,22 @@ def run_in_tmp_path(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
 
 
+@pytest.fixture(scope="module")
+def rf_model(tmp_path_factory):
+    """Random forest trained on the demo table, as `analysis` would"""
+    table, _ = tables.drop_small_classes(tables.read_table(TABLE), 6)
+    model = training.build_random_forest(random_state=0)
+    model.fit(table.features.to_numpy(), table.target.to_numpy())
+    path = tmp_path_factory.mktemp("demo_model") / "demo_rf_model.pkl"
+    path.write_bytes(pickle.dumps(model))
+    return str(path)
+
+
 @pytest.fixture
-def demo_prediction(tmp_path):
+def demo_prediction(tmp_path, rf_model):
     """Probability raster of the demo data"""
     result = inference.predict_raster(
-        RF_MODEL, DEMO_RASTER, tmp_path / "demo", outputs=["proba"]
+        rf_model, DEMO_RASTER, tmp_path / "demo", outputs=["proba"]
     )
     return str(result.outputs["proba"])
 
@@ -97,9 +105,9 @@ def test_feature_selection():
     args = parser.parse_args(test_args)
     feature_selection.main(args)
 
-def test_predict_rf():
+def test_predict_extent(rf_model):
     test_args = ["predict",
-                 "--model", RF_MODEL,
+                 "--model", rf_model,
                  "--input_raster", DEMO_RASTER,
                  "--extent", str(ROOT / "data/demo_extent.shp"),
                  "--out_folder", "test_project/predictions_extent"
@@ -108,9 +116,9 @@ def test_predict_rf():
     args = parser.parse_args(test_args)
     predict.main(args)
 
-def test_predict_whole_raster():
+def test_predict_whole_raster(rf_model):
     test_args = ["predict",
-                "--model", RF_MODEL,
+                "--model", rf_model,
                 "--input_raster", DEMO_RASTER,
                 "--out_folder", "test_project/predictions"
     ]
@@ -118,13 +126,13 @@ def test_predict_whole_raster():
     args = parser.parse_args(test_args)
     predict.main(args)
 
-def test_predict_try_overwrite():
-    stem = f"s2_2018_lataseno__{Path(RF_MODEL).stem}"
+def test_predict_try_overwrite(rf_model):
+    stem = f"s2_2018_lataseno__{Path(rf_model).stem}"
     dir = Path(f"test_project/predictions_overwrite/{stem}_tiles")
     dir.mkdir(parents=True, exist_ok=True)
     Path(dir, "demo.tif").touch()
     test_args = ["predict",
-                "--model", RF_MODEL,
+                "--model", rf_model,
                 "--input_raster", DEMO_RASTER,
                 "--out_folder", "test_project/predictions_overwrite"
     ]

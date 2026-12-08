@@ -1,6 +1,6 @@
 ## 0.2.0 (unreleased)
 
-`predict` has been rewritten. **Its command line and outputs differ from 0.1.x**, and so do the outputs of `postprocess_prediction`. Models do not need to be retrained. The training commands have new defaults and `analysis` a new output layout, and **TPOT and the logistic regression coefficients are removed**.
+`predict` has been rewritten. **Its command line and outputs differ from 0.1.x**, and so do the outputs of `postprocess_prediction`. **Retrain your models**: scikit-learn is upgraded, and a `.pkl` file is only reliable with the version that saved it. The training commands have new defaults and `analysis` a new output layout, and **TPOT and the logistic regression coefficients are removed**.
 
 Training:
 
@@ -17,6 +17,7 @@ All commands:
 
 - Old spellings that still work during 0.2.x, with a warning: `sample_raster --input` (now `--points`) and `feature_selection --n_features` (now `--n_features_to_select`).
 - Abbreviated arguments are not accepted.
+- scikit-learn has no upper version limit (before: below 1.6). The pixi environment has 1.9.1.
 - `--version` and help texts for every command and argument. `--help` starts faster.
 - Python modules `point_eo.tables`, `training`, `evaluation`, `plots` and `importance`.
 - `predict` names the outputs of a `model.pkl` after its folder.
