@@ -30,7 +30,7 @@ src/point_eo/
     training.py       build estimators, cross-validate, fit
     evaluation.py     metrics (returns data)
     plots.py          figures (takes data, returns Figure)
-    importance.py     permutation importance, selection, coefficients
+    importance.py     permutation importance, selection
     model.py          model bundle: save and load
     inference.py      predict_array, predict_raster (plan 03)
     postprocess.py    class and confidence rasters, colour tables

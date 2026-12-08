@@ -10,7 +10,7 @@ The environment is managed with pixi; everything is configured in `pyproject.tom
 
 Runtime dependencies are listed twice: `[project] dependencies` (for pip users, without GDAL) and `[tool.pixi.dependencies]` (conda-forge, takes precedence). Add new ones to both.
 
-The version limit is load-bearing: `scikit-learn<1.6`, because 1.6+ cannot run the pickled test model and 1.8+ breaks `feature_selection` (`liblinear` with multiclass).
+The `scikit-learn<1.6` limit is only there for the committed demo test model (`tests/data/models/`). In a scratch trial the model did run on 1.9.1, with a version warning, so the limit can be lifted by training that model in a fixture (plan 06).
 
 ## Commands
 
@@ -61,7 +61,7 @@ Permutation importance in `analysis` is always seeded with 42, not with `--rando
 
 ## Refactoring plans
 
-The library is being rewritten. `docs/plans/claude/` holds the analysis and plans; start from its `README.md`. `02-correctness-bugs.md` lists known bugs (IDs `B1`–`B35`). 0.1.1 fixed everything marked *now* plus B16, the `predict` rewrite (plan 03, for 0.2.0) fixed B9–B14, B19 and B35, and plan 04 steps 1–3 fixed B30–B32. Check it before assuming current behaviour is intended, and update it when a bug is fixed. Next is plan 04 steps 4–6 (model bundle, move the rest of the logic out of the commands, public API). TPOT has been removed. Decided: old `.pkl` models need not keep loading; from 0.2.0 all class labels are treated as strings, with numbered codes in the class raster; output formats may change with a warning that they differ from 0.1.0. All demo and test data can be replaced, but the demo keeps its area and CORINE points. The demo raster is the Syke 2018 mosaic in `EPSG:3067` with nodata 0 (zeros outside Finland). `../fingeo-dev` has fetchers for Finnish data; do not add it as a dependency. Other decisions in the plans' `README.md` are still open.
+The library is being rewritten. `docs/plans/claude/` holds the analysis and plans; start from its `README.md`. `02-correctness-bugs.md` lists known bugs (IDs `B1`–`B35`). 0.1.1 fixed everything marked *now* plus B16, the `predict` rewrite (plan 03, for 0.2.0) fixed B9–B14, B19 and B35, and plan 04 steps 1–3 fixed B30–B32. Check it before assuming current behaviour is intended, and update it when a bug is fixed. Next is plan 04 steps 4–6 (model bundle, move the rest of the logic out of the commands, public API). TPOT has been removed. Decided: 0.x releases may break compatibility (1.0.0 timing is open); old `.pkl` models need not keep loading; from 0.2.0 all class labels are treated as strings, with numbered codes in the class raster; output formats may change with a warning that they differ from 0.1.0. All demo and test data can be replaced, but the demo keeps its area and CORINE points. The demo raster is the Syke 2018 mosaic in `EPSG:3067` with nodata 0 (zeros outside Finland). `../fingeo-dev` has fetchers for Finnish data; do not add it as a dependency. Other decisions in the plans' `README.md` are still open.
 
 ## Documentation and releases
 

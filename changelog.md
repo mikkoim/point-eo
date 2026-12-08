@@ -1,10 +1,11 @@
 ## 0.2.0 (unreleased)
 
-`predict` has been rewritten. **Its command line and outputs differ from 0.1.x**, and so do the outputs of `postprocess_prediction`. Models do not need to be retrained. The training commands have new defaults and `analysis` a new output layout, and **TPOT is removed**.
+`predict` has been rewritten. **Its command line and outputs differ from 0.1.x**, and so do the outputs of `postprocess_prediction`. Models do not need to be retrained. The training commands have new defaults and `analysis` a new output layout, and **TPOT and the logistic regression coefficients are removed**.
 
 Training:
 
 - Removed: the `tpot_train` command and `analysis --tpot_model`, with the `tpot`, `xgboost` and `setuptools` dependencies. Pickled TPOT pipelines load only if TPOT is installed separately.
+- Removed: `feature_selection --logistic_regression_coefficients`. The coefficients were unstable with correlated bands and not comparable between classes, which the output did not show.
 - `analysis` and `feature_selection` read comma separated tables with a decimal point, as written by `sample_raster`. Before, the defaults were `;` and `,`: for such tables add `--separator ";" --decimal ","`.
 - A table with one column, or with a feature that is not a number, is an error that names the problem.
 - `analysis` writes each run into its own folder `<out_folder>/<out_prefix>__<table>__<time>/` with `model.pkl`, `label_map.txt`, `metrics.json`, `metrics.png`, `confusion.png`, `permutation_importance.png`, `predictions.csv` and `run.log`.

@@ -5,7 +5,7 @@ Analysis of the `dev` branch at `e957f20`, 2026-12-08.
 ## Status
 
 - **0.1.1 (2026-12-08):** plan 01 steps 1–3 and the *now* items of plan 02, plus B16. CI passes on Linux and Windows.
-- **0.2.0 (unreleased, 2026-12-08):** plan 03, the `predict` rewrite, on `dev`. Not yet pushed, so CI has not run it on Windows.
+- **0.2.0 (unreleased, 2026-12-08):** plan 03, the `predict` rewrite, on `dev`. Pushed with the changes below; CI passes on Linux and Windows at `370f307`.
 - **0.2.0, continued (2026-12-08):** TPOT removed, and steps 1–3 of plan 04 (CLI, `tables.py`, `analysis` split) with the reporting items of plan 05.
 - **Next:** plan 04, steps 4–6 (model bundle, moving the rest, public API), with the feature importance items of plan 05.
 
@@ -62,11 +62,14 @@ Steps 3–5 change outputs or flags and belong in a 0.2.0 release with a migrati
 - CLI flags may be renamed in 0.2.0; the old spellings work for one release as hidden aliases.
 - `analysis` writes each run into its own folder.
 - TPOT was removed before the architecture work, not after it.
+- 0.x releases may contain breaking changes. Whether to aim for 1.0.0 is open.
+- The logistic regression coefficient importances are removed.
 
 ### Open
 
 | Question | Affects | Recommendation |
 |----------|---------|----------------|
+| Release as 0.2.0 or aim for 1.0.0? | all | 0.2.0 now, 1.0.0 when the model bundle and public API have settled |
 | Is plain `pip install` (without conda) a goal? | 03, 06 | Yes. It becomes possible once `osgeo` and `gdalbuildvrt` are gone |
 | Rewrite git history to remove large files? | 06 | Only if everyone with a clone or fork agrees |
 

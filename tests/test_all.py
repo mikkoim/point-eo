@@ -92,8 +92,7 @@ def test_feature_selection():
                  "--remove_classes_smaller_than", "6",
                 "--sequential_feature_selector",
                 "--n_features_to_select", "5",
-                "--direction", "forward",
-                "--logistic_regression_coefficients"]
+                "--direction", "forward"]
     parser = get_parser()
     args = parser.parse_args(test_args)
     feature_selection.main(args)

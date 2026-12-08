@@ -19,7 +19,7 @@ dependencies = [
     "pandas",
     "rasterio",
     "rioxarray",
-    # 1.6 breaks loading of existing models, 1.8 breaks feature_selection
+    # The committed test model of the demo data was made with 1.5
     "scikit-learn>=1.5.2,<1.6",
     "scipy",
     "seaborn",

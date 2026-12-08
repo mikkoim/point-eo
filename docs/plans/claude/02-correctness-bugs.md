@@ -1,5 +1,7 @@
 # 02. Correctness bugs
 
+The logistic regression coefficients of `feature_selection` (B24, B26) were removed in 0.2.0.
+
 File references are relative to `src/point_eo/scripts/`, in the code at the time of the analysis.
 
 **Severity:** S1 = wrong or missing results without an error. S2 = crash or feature that does not work. S3 = minor.

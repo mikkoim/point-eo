@@ -30,8 +30,7 @@ The outputs are uncalibrated (the demo documentation says so). Optionally wrap t
 
 - `feature_selection.py:190-200` computes permutation importance on the data the forest was fitted on. A random forest nearly memorises it, so the ranking is biased. Compute it on held-out folds, sharing the code with `analysis`.
 - Neighbouring spectral bands are correlated, which lowers each one's permutation importance. Document it, and consider grouped permutation.
-- Replace `LogisticRegressionCV(solver="liblinear")` on multiclass data with `OneVsRestClassifier(LogisticRegression...)` inside a scaling pipeline. This keeps the documented one-vs-rest meaning and removes the reason for the `scikit-learn<1.8` limit.
-- Report the cross-validation score and the coefficients from the same preprocessing; today the score is on unscaled data and the fit on scaled data.
+- Done 2026-12-08: the logistic regression coefficients are removed. On the demo data only 44 of 99 kept their sign in 95 % of 100 bootstrap resamples (median absolute correlation between bands 0.75), and the regularisation chosen per class ranged from 0.0001 to 1300, so classes could not be compared.
 - `SequentialFeatureSelector` runs serially and is very slow with many features; add `n_jobs`.
 
 ## Performance of `analysis`

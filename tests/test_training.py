@@ -207,6 +207,7 @@ def test_wrong_decimal_raises(tmp_path, training_table):
 
 
 def feature_selection(table, tmp_path, *extra):
+    """Returns the log"""
     csv = tmp_path / "table.v2.csv"
     table.to_csv(csv, index=False)
     out_folder = tmp_path / "selection"
@@ -216,35 +217,41 @@ def feature_selection(table, tmp_path, *extra):
         "--out_prefix", "run",
         "--out_folder", out_folder,
         "--random_seed", 0,
-        "--logistic_regression_coefficients",
         *extra,
     )
-    (coefficients,) = out_folder.glob("*_logreg_coefficients.csv")
-    assert coefficients.name.startswith("run__table.v2__")
-    return pd.read_csv(coefficients, index_col="feature")
+    (log,) = out_folder.glob("*.log")
+    assert log.name.startswith("run__table.v2__")
+    return log.read_text()
 
 
-def test_coefficients_do_not_depend_on_feature_units(tmp_path, training_table):
-    rescaled = training_table.assign(band1=training_table["band1"] * 1000.0 + 5)
-    (tmp_path / "a").mkdir()
-    (tmp_path / "b").mkdir()
+def test_permutation_importance_of_every_feature(tmp_path, training_table):
+    noise = np.random.default_rng(0).random(len(training_table))
+    table = training_table.assign(noise=noise)
 
-    expected = feature_selection(training_table, tmp_path / "a")
-    result = feature_selection(rescaled, tmp_path / "b")
+    log = feature_selection(table, tmp_path)
 
-    np.testing.assert_allclose(result, expected, rtol=1e-3, atol=1e-6)
+    ranking = log.split("Mean over 10 repetitions")[1].split("Saved")[0]
+    features = [line.split()[0] for line in ranking.strip().splitlines()[1:]]
+    assert sorted(features) == sorted(table.columns[1:])
+    assert features[-1] == "noise"
 
 
-def test_two_classes(tmp_path, training_table):
-    table = training_table[training_table["target"] != CLASSES[2]]
+def test_sequential_selector(tmp_path, training_table):
+    log = feature_selection(
+        training_table, tmp_path,
+        "--sequential_feature_selector", "--n_features_to_select", 3,
+    )
 
-    coefficients = feature_selection(table, tmp_path)
-
-    assert list(coefficients.columns) == [str(CLASSES[1])]
+    selected = log.split("Selected features:")[1].split("Saved")[0]
+    assert len(selected.strip().splitlines()) == 3
 
 
 def test_sequential_selector_default_feature_count(tmp_path, training_table):
-    feature_selection(training_table, tmp_path, "--sequential_feature_selector")
+    log = feature_selection(
+        training_table, tmp_path, "--sequential_feature_selector"
+    )
+
+    assert "Selected features:" in log
 
 
 @pytest.mark.parametrize("command", [analysis, feature_selection])

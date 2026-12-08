@@ -5,7 +5,6 @@
 | Pin | Held by | How to lift |
 |-----|---------|-------------|
 | `scikit-learn<1.6` | Committed test pickles | Train test models in fixtures ([plan 01](01-tests-and-tooling.md)) |
-| `scikit-learn<1.8` | `liblinear` on multiclass in `feature_selection` | One-vs-rest wrapper ([plan 05](05-ml-methodology.md)) |
 | `requires-python <3.13` | Probably the above | Retest after lifting them |
 
 Old `.pkl` models do not need to keep loading. Say in the changelog that they must be retrained; the model bundle ([plan 04](04-architecture.md)) records versions so later mismatches give a clear error.

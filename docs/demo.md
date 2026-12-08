@@ -109,13 +109,9 @@ See `point-eo analysis --help` for all parameters.
 
 ## 02.1 Feature selection (optional)
 
-The analysis script performs simple feature importance evaluation with using permutation importance.
-Additional feature importance functionality is included in the `feature_selection` script, which currently has two approaches:
+The `analysis` command reports the permutation importance of every feature. The `feature_selection` command also offers Sequential Feature Selection, which uses the `SequentialFeatureSelector` class of `sklearn` for forward or backward selection. The results are printed and saved to a log file.
 
-1. Sequential Feature Selection, which uses the `sklearn` `SequentialFeatureSelector` class, performing both forward and backward selection
-
-2. Logistic regression coefficient evaluation, which fits a one-versus-rest logistic regression model for all classes, and presents the coefficients over all features. The data is normalized before fitting the model, and the results should give an idea about correlation between feature values and class predictions.
-However, the usual caveats of interpreting linear model coefficients apply.
+Neighbouring spectral bands are strongly correlated. A band can then get a low permutation importance because the model finds the same information in another band, and the selected set of features can change between runs.
 
 ```cmd
 point-eo feature_selection `
@@ -125,8 +121,7 @@ point-eo feature_selection `
     --remove_classes_smaller_than 6 `
     --sequential_feature_selector `
     --n_features_to_select 5 `
-    --direction 'forward' `
-    --logistic_regression_coefficients
+    --direction 'forward'
 ```
 
 # 03. Raster classification
