@@ -1,10 +1,10 @@
 """Smoke tests of the commands on the demo data"""
 
-import shutil
 from pathlib import Path
 
 import pytest
 
+from point_eo import inference
 from point_eo.cli import build_parser as get_parser
 from point_eo.scripts import (
     analysis,
@@ -39,8 +39,11 @@ def run_in_tmp_path(tmp_path, monkeypatch):
 
 @pytest.fixture
 def demo_prediction(tmp_path):
-    """Copy of the tracked probability raster: set_band_description modifies it"""
-    return str(shutil.copy(ROOT / "tests/data/predictions/demo.tif", tmp_path))
+    """Probability raster of the demo data"""
+    result = inference.predict_raster(
+        RF_MODEL, DEMO_RASTER, tmp_path / "demo", outputs=["proba"]
+    )
+    return str(result.outputs["proba"])
 
 
 @pytest.fixture
@@ -130,9 +133,8 @@ def test_predict_rf():
     test_args = ["predict",
                  "--model", RF_MODEL,
                  "--input_raster", DEMO_RASTER,
-                 "--cell_size", "3000",
-                 "--cell_buffer", "2",
-                 "--out_folder", "test_project/predictions"
+                 "--extent", str(ROOT / "data/demo_extent.shp"),
+                 "--out_folder", "test_project/predictions_extent"
     ]
     parser = get_parser()
     args = parser.parse_args(test_args)
@@ -142,8 +144,6 @@ def test_predict_tpot_normal():
     test_args = ["predict",
                 "--model", TPOT_MODEL,
                 "--input_raster", DEMO_RASTER,
-                "--cell_size", "3000",
-                "--cell_buffer", "2",
                 "--out_folder", "test_project/predictions_tpot"
     ]
     parser = get_parser()
@@ -151,22 +151,19 @@ def test_predict_tpot_normal():
     predict.main(args)
 
 def test_predict_tpot_try_overwrite():
-    dir = Path("test_project/predictions_overwrite/s2_2018_lataseno_patches")
+    stem = f"s2_2018_lataseno__{Path(TPOT_MODEL).stem}"
+    dir = Path(f"test_project/predictions_overwrite/{stem}_tiles")
     dir.mkdir(parents=True, exist_ok=True)
     Path(dir, "demo.tif").touch()
-    with pytest.raises(SystemExit) as e:
-        test_args = ["predict",
-                    "--model", TPOT_MODEL,
-                    "--input_raster", DEMO_RASTER,
-                    "--cell_size", "3000",
-                    "--cell_buffer", "2",
-                    "--out_folder", "test_project/predictions_overwrite"
-        ]
-        parser = get_parser()
-        args = parser.parse_args(test_args)
+    test_args = ["predict",
+                "--model", TPOT_MODEL,
+                "--input_raster", DEMO_RASTER,
+                "--out_folder", "test_project/predictions_overwrite"
+    ]
+    parser = get_parser()
+    args = parser.parse_args(test_args)
+    with pytest.raises(FileExistsError):
         predict.main(args)
-    assert e.type == SystemExit
-    assert e.value.code == 1
 
 def test_set_band_description(demo_prediction, demo_label_map):
     test_args = ["set_band_description",

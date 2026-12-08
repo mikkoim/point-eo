@@ -521,5 +521,5 @@ def main(args):
 
     logging.info(f"Saved model to {outname}")
 
-    with open(out_folder / f"{out_stem}_label_map.txt", "w") as f:
+    with open(out_folder / f"{out_stem}_label_map.txt", "w", encoding="utf-8") as f:
         f.writelines([str(x) + "\n" for x in model.classes_])

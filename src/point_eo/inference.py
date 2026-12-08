@@ -220,7 +220,7 @@ def prepare_tiles_dir(
         if changed:
             raise FileExistsError(
                 f"{tiles_dir} holds tiles of a run with a different {', '.join(changed)}. "
-                "Use overwrite to start again, or another output folder"
+                "Use overwrite (--overwrite) to start again, or another output folder"
             )
         logger.info("Resuming from %s", tiles_dir)
         return
@@ -228,7 +228,7 @@ def prepare_tiles_dir(
     existing = [str(path) for path in out_paths if path.exists()]
     if existing and not overwrite:
         raise FileExistsError(
-            f"{', '.join(existing)} already exists. Use overwrite to replace it"
+            f"{', '.join(existing)} already exists. Use overwrite (--overwrite)"
         )
     tiles_dir.mkdir(parents=True)
     (tiles_dir / "manifest.json").write_text(json.dumps(manifest, indent=2))
@@ -364,6 +364,8 @@ def predict_raster(
         if isinstance(model, (str, Path)):
             name = f"{name}__{Path(model).stem}"
     model, model_hash = load_model(model)
+    if not hasattr(model, "predict_proba"):
+        raise ValueError(f"The model {type(model).__name__} has no predict_proba")
     classes = [str(c) for c in model.classes_]
     out_dir = Path(output_dir)
     tiles_dir = out_dir / f"{name}_tiles"
@@ -488,9 +490,11 @@ def predict_raster(
                 path = tile_path(tiles_dir, product, window)
                 write_atomically(path, arrays[key], product, tile_grid)
 
+        # With a single thread the model can use its own parallelism.
         # `map` cancels the remaining tiles if one of them fails
-        n_jobs = single_threaded(model) if workers > 1 else nullcontext()
-        with n_jobs, ThreadPoolExecutor(workers) as pool:
+        pool_size = max(1, min(workers, len(todo)))
+        n_jobs = single_threaded(model) if pool_size > 1 else nullcontext()
+        with n_jobs, ThreadPoolExecutor(pool_size) as pool:
             for _ in tqdm(
                 pool.map(classify, todo),
                 total=len(windows),

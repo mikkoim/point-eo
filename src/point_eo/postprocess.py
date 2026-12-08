@@ -326,7 +326,7 @@ def postprocess_raster(
         existing = [str(path) for path in outputs.values() if path.exists()]
         if existing and not overwrite:
             raise FileExistsError(
-                f"{', '.join(existing)} already exists. Use overwrite to replace it"
+                f"{', '.join(existing)} already exists. Use overwrite (--overwrite)"
             )
         out_dir.mkdir(parents=True, exist_ok=True)
 

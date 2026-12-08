@@ -1,29 +1,21 @@
 """
-Set Band descriptions
-Usage:
-    python set_band_desc.py raster bands
-Where:
-    raster = raster filename
-    bands = file containing band names in order
-Example:
-    python set_band_desc.py raster.tif bandnames.txt
-
+Names the bands of a raster after the classes in a label map
 """
-from osgeo import gdal
 
-from point_eo.scripts.postprocess_prediction import read_label_map
+import rasterio as rio
+
+from point_eo.postprocess import read_label_map
 
 
 def set_band_descriptions(filepath, bands):
     """
     filepath: path/virtual path/uri to raster
-    bands:    ((band, description), (band, description),...)
+    bands:    description of each band, in order
     """
-    ds = gdal.Open(filepath, gdal.GA_Update)
-    for band, desc in enumerate(bands):
-        rb = ds.GetRasterBand(band + 1)
-        rb.SetDescription(desc)
-    del ds
+    # Editing a Cloud Optimized GeoTIFF is allowed, it stays a valid GeoTIFF
+    with rio.open(filepath, "r+", IGNORE_COG_LAYOUT_BREAK="YES") as ds:
+        for band, description in enumerate(bands, start=1):
+            ds.set_band_description(band, description)
 
 
 def add_args(subparser):
@@ -35,8 +27,7 @@ def add_args(subparser):
 
 
 def main(args):
-    ds = gdal.Open(args.input_raster)
-    bands = read_label_map(args.label_map, ds.RasterCount)
-    del ds
-    set_band_descriptions(args.input_raster, bands)
+    with rio.open(args.input_raster) as ds:
+        count = ds.count
+    set_band_descriptions(args.input_raster, read_label_map(args.label_map, count))
     print("Done!")

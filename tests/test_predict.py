@@ -1,8 +1,6 @@
-"""Behaviour of `predict`, the contract for the rewrite in plan 03.
+"""Behaviour of the `predict` command.
 
-Only `predict` depends on the current command line and output format
-(`uint16` scaled to 255, tiles joined with a VRT). Update it together with
-the pipeline; the tests should not need to change.
+Only the `predict` helper depends on the command line and the output format.
 """
 
 from dataclasses import dataclass
@@ -15,10 +13,10 @@ import shapely
 
 from conftest import (
     BANDS,
-    CELL_SIZE,
     CLASSES,
     CRS,
     HEIGHT,
+    TILE_SIZE,
     TRANSFORM,
     WIDTH,
     run_cli,
@@ -34,25 +32,21 @@ class Prediction:
     crs: rio.CRS
 
 
-def predict(model_path, raster_path, out_folder, *extra, cell_size=CELL_SIZE):
+def predict(model_path, raster_path, out_folder, *extra, tile_size=TILE_SIZE):
     run_cli(
         "predict",
         "--model", model_path,
         "--input_raster", raster_path,
-        "--cell_size", cell_size,
-        "--cell_buffer", 2,
+        "--tile_size", tile_size,
         "--out_folder", out_folder,
         "--verbose", 0,
         *extra,
     )
-    (vrt,) = out_folder.glob("*_C.vrt")
-    with rio.open(vrt) as src:
+    (path,) = out_folder.glob("*_C.tif")
+    with rio.open(path) as src:
         data = src.read()
-        if src.nodata is None:
-            valid = np.ones(data.shape[1:], dtype=bool)
-        else:
-            valid = ~(data == src.nodata).all(axis=0)
-        return Prediction(data / 255, valid, src.transform, src.crs)
+        valid = ~(data == src.nodata).all(axis=0)
+        return Prediction(data * src.scales[0], valid, src.transform, src.crs)
 
 
 def expected_proba(model, raster_data):
@@ -66,7 +60,6 @@ def test_prediction_runs(tmp_path, model_path, raster_path):
     assert prediction.proba.shape[0] == len(CLASSES)
 
 
-@pytest.mark.xfail(strict=True, reason="B9, B11: first column lost, CRS relabelled")
 def test_same_grid_as_input(tmp_path, model_path, raster_path):
     prediction = predict(model_path, raster_path, tmp_path / "out")
 
@@ -75,14 +68,12 @@ def test_same_grid_as_input(tmp_path, model_path, raster_path):
     assert prediction.crs == rio.CRS.from_string(CRS)
 
 
-@pytest.mark.xfail(strict=True, reason="B10, B13: nodata pixels are classified")
 def test_nodata_stays_nodata(tmp_path, model_path, raster_path, valid):
     prediction = predict(model_path, raster_path, tmp_path / "out")
 
     np.testing.assert_array_equal(prediction.valid, valid)
 
 
-@pytest.mark.xfail(strict=True, reason="B9: the first pixel column is not predicted")
 def test_valid_pixels_match_the_model(
     tmp_path, model, model_path, raster_path, raster_data, valid
 ):
@@ -95,10 +86,9 @@ def test_valid_pixels_match_the_model(
     )
 
 
-@pytest.mark.xfail(strict=True, reason="B10: nodata handling depends on cell_size")
-def test_result_does_not_depend_on_cell_size(tmp_path, model_path, raster_path):
+def test_result_does_not_depend_on_tile_size(tmp_path, model_path, raster_path):
     small = predict(model_path, raster_path, tmp_path / "small")
-    large = predict(model_path, raster_path, tmp_path / "large", cell_size=10_000)
+    large = predict(model_path, raster_path, tmp_path / "large", tile_size=1000)
 
     np.testing.assert_array_equal(small.proba, large.proba)
 
@@ -110,19 +100,39 @@ def test_wrong_band_count_raises(tmp_path, model_path, raster_data):
         predict(model_path, raster, tmp_path / "out")
 
     # Nothing is left behind to block the next run
-    assert not (tmp_path / "out" / "three_bands_patches").exists()
+    assert not (tmp_path / "out").exists()
 
 
 def test_raster_without_data_raises(tmp_path, model_path, raster_data):
     raster = write_raster(tmp_path / "empty.tif", raster_data * 0)
 
-    with pytest.raises(RuntimeError, match="No tiles"):
+    with pytest.raises(RuntimeError, match="No valid pixels"):
         predict(model_path, raster, tmp_path / "out")
 
 
-@pytest.mark.parametrize("option", [(), ("--calculate_empty",)])
-def test_optional_paths_run(tmp_path, model_path, raster_path, option):
-    predict(model_path, raster_path, tmp_path / "out", *option)
+def test_command_line_options(tmp_path, model_path, raster_path):
+    predict(
+        model_path, raster_path, tmp_path / "out",
+        "--outputs", "proba, confidence",
+        "--workers", 2,
+        "--memory_mb", 100,
+        "--bit_depth", 16,
+        "--nodata", 0,
+        "--keep_tiles",
+    )
+
+    names = sorted(p.name for p in (tmp_path / "out").iterdir())
+    assert names == [
+        "synth__synth_model_C.tif",
+        "synth__synth_model_M.tif",
+        "synth__synth_model_tiles",
+    ]
+
+
+@pytest.mark.parametrize("flag", ["--cell_size", "--cell_buffer", "--crs"])
+def test_removed_flags_are_rejected(tmp_path, model_path, raster_path, flag):
+    with pytest.raises(SystemExit):
+        predict(model_path, raster_path, tmp_path / "out", flag, 1)
 
 
 def write_extent(path, rows, cols, crs):
@@ -149,7 +159,7 @@ def test_extent_is_reprojected(tmp_path, model_path, raster_path):
 def test_extent_outside_raster_raises(tmp_path, model_path, raster_path):
     extent = write_extent(tmp_path / "far.gpkg", (900, 910), (900, 910), crs=CRS)
 
-    with pytest.raises(Exception, match="Zero cells"):
+    with pytest.raises(ValueError, match="does not overlap"):
         predict(model_path, raster_path, tmp_path / "out", "--extent", extent)
 
-    assert not (tmp_path / "out" / "synth_patches").exists()
+    assert not (tmp_path / "out").exists()

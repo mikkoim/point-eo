@@ -266,10 +266,15 @@ def test_model_n_jobs_is_restored(tmp_path, monkeypatch, model, raster_path):
         return predict_array(*args)
 
     monkeypatch.setattr(inference, "predict_array", spy)
-    predict_raster(model, raster_path, tmp_path, workers=2)
+    predict_raster(model, raster_path, tmp_path / "tiles", tile_size=16, workers=2)
 
     assert set(seen) == {1}
     assert model.n_jobs == 4
+
+    # With a single tile there is nothing to nest in
+    seen.clear()
+    predict_raster(model, raster_path, tmp_path / "one", workers=2)
+    assert seen == [4]
 
 
 def test_memory_budget_limits_tiles_and_workers():

@@ -3,10 +3,10 @@
 The raster has three classes in vertical stripes. Band values are the class
 index and band number plus noise that makes neighbouring classes overlap, so
 that predictions differ from pixel to pixel and misplaced pixels show up.
-The top left corner is nodata (0 in all bands). With `CELL_SIZE` it covers
-some prediction cells completely and others partly.
+The top left corner is nodata (0 in all bands). With `TILE_SIZE` it covers
+some prediction tiles completely and others partly.
 
-The raster CRS is deliberately not the CLI default (EPSG:3067).
+The raster CRS is deliberately not that of the demo data (EPSG:3067).
 """
 
 import pickle
@@ -28,7 +28,7 @@ from point_eo import cli
 
 WIDTH, HEIGHT, BANDS = 64, 48, 4
 PIXEL_SIZE = 10
-CELL_SIZE = 16 * PIXEL_SIZE
+TILE_SIZE = 16
 CRS = "EPSG:32635"
 TRANSFORM = from_origin(500_000, 7_600_000, PIXEL_SIZE, PIXEL_SIZE)
 CLASSES = [11, 22, 33]
