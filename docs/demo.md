@@ -12,7 +12,7 @@ The scripts in this demo are formatted to the Anaconda Prompt (CMD) on Windows. 
 
 In this demo, we use the data in the [data](../data/) directory. It consists of georeferenced points `points_clc.geojson` that have a single value `corine`, corresponding to the CLC class in this point. This value could be any class from any source, for example field measurements etc.
 
-The raster `s2_2018_lataseno.tif` is a geotiff with 9 bands from Sentinel 2.
+The raster `s2_2018_lataseno.tif` is a geotiff with 9 bands (B02–B08, B11, B12) from the Sentinel-2 summer 2018 mosaic by [Syke](https://paituli.csc.fi) (CC BY 4.0, contains modified Copernicus Sentinel data). It has the same coordinate system as the points, `EPSG:3067`, and pixels outside Finland are nodata (0).
 
 ![Source data](../docs/images/01_source_data.png)
 

@@ -33,7 +33,8 @@ Test caveats:
 
 - Run from the repository root; paths are relative.
 - Outputs go to `test_project/` (gitignored). `predict` refuses to reuse an existing `<raster>_patches` folder, so delete `test_project/` before re-running the predict tests.
-- `test_set_band_description` modifies the tracked `tests/data/predictions/demo.tif` in place.
+- `test_set_band_description` opens the tracked `tests/data/predictions/demo.tif` for update. It currently changes nothing because `tests/data/analysis/label_map.txt` is empty.
+- Tests only check that nothing raises. Passing tests do not show that outputs are correct.
 - The predict tests unpickle models from `tests/data/models/`, which depend on the installed scikit-learn version.
 
 ## Architecture
@@ -55,7 +56,12 @@ Inconsistencies between commands to keep in mind:
 
 - `sample_raster` writes comma/point CSVs, but `analysis` and `feature_selection` default to `--separator ";" --decimal ","`. `tpot_train` defaults to comma/point and calls the flag `--sep`.
 - `tpot_train` always drops classes with fewer than 6 samples; its `--remove_classes_smaller_than` flag has no effect.
-- The CRS default is `EPSG:3067` (Finland) in `predict` and `postprocess_prediction`.
+- The CRS default is `EPSG:3067` (Finland) in `predict` and `postprocess_prediction`. In `predict` it overrides the raster's own CRS. The demo data is all `EPSG:3067`, so it does not show this.
+- `predict --cell_size` is in CRS units (metres), not pixels.
+
+## Refactoring plans
+
+The library is being rewritten. `docs/plans/claude/` holds the analysis and plans; start from its `README.md`. `02-correctness-bugs.md` lists known bugs (IDs `B1`–`B35`), including silent wrong output in `sample_raster`, `predict` and `postprocess_prediction`. Check it before assuming current behaviour is intended, and update it when a bug is fixed. Decided: TPOT will be removed (do not invest in `tpot_train`); old `.pkl` models need not keep loading; all class labels are treated as strings, with numbered codes in the class raster; output formats may change with a warning that they differ from 0.1.0. All demo and test data can be replaced, but the demo keeps its area and CORINE points. The demo raster is the Syke 2018 mosaic in `EPSG:3067` with nodata 0 (zeros outside Finland). `../fingeo-dev` has fetchers for Finnish data; do not add it as a dependency. Other decisions in the plans' `README.md` are still open.
 
 ## Documentation and releases
 
@@ -64,3 +70,4 @@ User-facing command docs are in `docs/demo.md` (plus `docs/docs_fin.md` in Finni
 ## Other instructions
 
 Update CLAUDE.md after every session.
+Ask clarifying questions before committing to an implementation.

@@ -2,6 +2,7 @@
 
 - The environment is managed with pixi (`pixi.lock`). `environment.yaml` is removed.
 - All Python dependencies are declared in `pyproject.toml`, with upper limits for `scikit-learn`, `tpot` and `setuptools`.
+- The demo raster `data/s2_2018_lataseno.tif` is now in `EPSG:3067` like the demo points, declares 0 as nodata, has named bands and is compressed (72 MB to 42 MB). Pixel values are unchanged.
 
 ## 0.1.0:
 
