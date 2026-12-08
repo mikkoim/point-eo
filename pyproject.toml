@@ -1,36 +1,80 @@
 [project]
 name = "point-eo"
 version = "0.1.0"
-description = "Python library and module for training machine learning models on point-based EO data and large rasters. "
+description = "Python library and CLI for training machine learning models on point-based EO data and large rasters."
 readme = "README.md"
-requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.10,<3.13"
+# GDAL (the `osgeo` bindings and the `gdalbuildvrt` program) is also required.
+# It is not listed here because it cannot be installed reliably from PyPI;
+# pixi installs it from conda-forge, see [tool.pixi.dependencies].
 dependencies = [
-    "dask>=2025.5.0",
-    "joblib>=1.5.0",
-    "matplotlib>=3.10.3",
-    "pandas>=2.2.3",
-    "scikit-learn>=1.6.1",
-    "scipy>=1.15.3",
-    "seaborn>=0.13.2",
-    "tqdm>=4.67.1",
-    "xarray>=2025.4.0",
-    "tpot>=0.12.2",
-]
-
-[build-system]
-requires = ["hatchling"]
-build-backend = "hatchling.build"
-
-[dependency-groups]
-dev = [
-    "pytest>=8.3.5",
+    "dask",
+    "geopandas",
+    "joblib",
+    "matplotlib",
+    "numpy",
+    "pandas",
+    "rasterio",
+    "rioxarray",
+    # 1.6 breaks loading of existing models, 1.8 breaks feature_selection
+    "scikit-learn>=1.5.2,<1.6",
+    "scipy",
+    "seaborn",
+    # TPOT's dependency `stopit` imports pkg_resources, removed in setuptools 82
+    "setuptools<82",
+    "shapely",
+    # tpot_train uses the pre-1.0 API
+    "tpot>=0.12.2,<1",
+    "tqdm",
+    "xarray",
+    "xgboost",
 ]
 
 [project.scripts]
 point-eo = "point_eo.cli:main"
 point_eo = "point_eo.cli:main"
 
-[project.optional-dependencies]
-test = [
-    "pytest"
-]
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.pixi.workspace]
+channels = ["conda-forge"]
+platforms = ["linux-64", "win-64", "osx-arm64"]
+
+# Installed from conda-forge. These take precedence over the PyPI requirements
+# in [project], so keep the version limits of the two lists in sync.
+[tool.pixi.dependencies]
+python = "3.12.*"
+dask = "*"
+gdal = "*"
+geopandas = "*"
+joblib = "*"
+matplotlib = "*"
+numpy = "*"
+pandas = "*"
+rasterio = "*"
+rioxarray = "*"
+scikit-learn = ">=1.5.2,<1.6"
+scipy = "*"
+seaborn = "*"
+setuptools = "<82"
+shapely = "*"
+tpot = ">=0.12.2,<1"
+tqdm = "*"
+xarray = "*"
+xgboost = "*"
+
+[tool.pixi.pypi-dependencies]
+point-eo = { path = ".", editable = true }
+
+[tool.pixi.environments]
+default = ["dev"]
+
+[tool.pixi.tasks]
+test = "pytest tests"

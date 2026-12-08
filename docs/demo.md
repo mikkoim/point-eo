@@ -2,10 +2,10 @@
 # point-eo demo
 
 
-To install the environment and the package, follow the installation instructions in the [README](../README.md) and activate the conda environment
+To install the environment and the package, follow the installation instructions in the [README](../README.md) and activate the environment, for example with pixi:
 
 ```
-conda activate point-eo
+pixi shell
 ```
 
 The scripts in this demo are formatted to the Anaconda Prompt (CMD) on Windows. They also work in PowerShell and UNIX command lines similarly, but the break character needs to be changed to backtick (`` ` ``) in PowerShell, backslash (`` \ ``) in UNIX.

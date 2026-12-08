@@ -1,3 +1,8 @@
+## Unreleased
+
+- The environment is managed with pixi (`pixi.lock`). `environment.yaml` is removed.
+- All Python dependencies are declared in `pyproject.toml`, with upper limits for `scikit-learn`, `tpot` and `setuptools`.
+
 ## 0.1.0:
 
 - Tests

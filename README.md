@@ -18,12 +18,21 @@ See the [demo notebook](docs/demo_notebook.ipynb) for a demo of the Python API.
 
 ## Installation
 
-You have to have [miniforge](https://conda-forge.org/download/) installed. `point-eo` will depends on `gdal` and must be installed in a conda environment.
+`point-eo` depends on GDAL, which is installed from conda-forge. The easiest way is [pixi](https://pixi.sh):
 
 ```cmd
-conda create -n pointeo python=3.10 -y
+git clone https://github.com/sykefi/point-eo
+cd point-eo
+pixi install
+pixi shell
+```
+
+Alternatively, with [miniforge](https://conda-forge.org/download/):
+
+```cmd
+conda create -n pointeo python=3.12 -y
 conda activate pointeo
-conda install gdal xgboost geopandas rasterio rioxarray -c conda-forge -y
+conda install gdal -c conda-forge -y
 
 pip install git+https://github.com/sykefi/point-eo
 ```

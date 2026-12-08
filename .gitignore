@@ -160,3 +160,6 @@ cython_debug/
 #.idea/
 
 test_project/
+# pixi environments
+.pixi/*
+!.pixi/config.toml

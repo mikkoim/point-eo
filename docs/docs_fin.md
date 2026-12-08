@@ -16,24 +16,15 @@ Päivitä repositorio silloin tällöin:
 
 Jos komentorivi ilmoittaa "Already up to date", kaikki on ajan tasalla.
 
-Käynnistä conda-ympäristö:
-    Avaa "Anaconda prompt (anaconda3)" Windowsin käynnistysvalikosta
-    Listaa kaikki ympäristöt:
-        $ conda env list
-    Aktivoi ympäristö:
-        $ conda activate point-eo
+Ympäristöä hallitaan pixillä (https://pixi.sh). Aja komennot repositorion kansiossa.
 
-Luo uusi conda-ympäristö tiedostosta:
-Koneelle on asennettu mamba-paketti (base)-ympäristöön.
-Se löytää pakettien yhteensopivuudet condan oletus-solveria huomattavasti nopeammin.
-Käyttö tapahtuu korvaamalla 'conda'-osat komennoista komennolla 'mamba'
-esim.
+Asenna tai päivitä ympäristö:
 
-$ mamba env create -f environment.yml
+$ pixi install
 
-Conda-ympäristön poisto:
+Käynnistä ympäristö:
 
-$ conda env remove -n ENV_NAME
+$ pixi shell
 
 ## 01. Random Forest mallin evaluointi datasetillä ja opetuspisteillä
 
