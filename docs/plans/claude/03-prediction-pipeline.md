@@ -21,7 +21,7 @@ open input ─> iterate windows ─> read + valid mask ─> predict valid pixels
 ```
 
 - `rasterio` windows with a tile size in **pixels** (`--tile_size`, default 512 or 1024). No `rioxarray`, `dask` or polygon clipping in this path.
-- **Valid mask:** the dataset mask or nodata value. `--nodata VALUE` overrides it for rasters without one. Only valid pixels go to the model. Decide what happens when only *some* bands are nodata: the demo raster declares 0 but has 29 pixels with a real 0 in some bands, which an "any band" rule would drop and an "all bands" rule keeps.
+- **Valid mask:** the dataset mask or nodata value. `--nodata VALUE` overrides it for rasters without one. Only valid pixels go to the model. Decided 2026-12-08: a pixel is nodata only when *all* bands are nodata (the demo raster declares 0 but has 29 pixels with a real 0 in some bands). `sample_raster` already follows this rule.
 - **Grid:** CRS and transform copied from the input. Remove `--crs`; add `--assign_crs` only for inputs that lack one.
 - **Extent:** reproject to the raster CRS, skip windows that do not intersect, and rasterise it onto the others so pixels outside are nodata. Today whole cells that touch the extent are computed.
 - **Resume:** write each tile to a temporary name and rename when complete. A rerun skips existing tiles after checking a small manifest (input, model hash, tile size, options). `--overwrite` starts again. Replaces `--start_index`, `--calculate_empty` and `empty_index.npy`.

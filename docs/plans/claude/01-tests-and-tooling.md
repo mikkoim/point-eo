@@ -1,5 +1,7 @@
 # 01. Tests and tooling
 
+**Status (2026-12-08):** steps 1–3 are done; CI has not run yet. The demo tests are marked `slow` (step 6). Steps 4 and 5 are open.
+
 ## Problem
 
 - No test asserts anything about an output, except the overwrite test. All the silent failures in [plan 02](02-correctness-bugs.md) pass the suite.

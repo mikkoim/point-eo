@@ -41,6 +41,7 @@ Remaining, with the rest of 0.2.0:
 
 Fix while the related code changes:
 
+- `docs/demo_notebook.ipynb` fails to load `data/demo_model.pkl` with the locked scikit-learn (checked 2026-12-08). The other cells run with a current model.
 - `docs/demo.md`: mixes `cmd` (`^`) and PowerShell (backtick) line breaks; the TPOT evaluation command has no code fence; the `gdal_merge.py` step contains a personal path; two sections are numbered 02.
 - `docs/docs_fin.md`: says `--cell_size` is in pixels (it is CRS units); documents a `--output` flag that is now `--out_prefix`; refers to `rf_analysis.py`; names the sampled table `.tif` instead of `.csv`; contains machine-specific `E:\` paths.
 - `changelog.md`, 0.1.dev: says `predict` builds the grid from the extent bounds, but that code is commented out (`predict.py:283-287`).

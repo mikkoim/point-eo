@@ -39,6 +39,8 @@ This produces a table of form
 
 to a `.csv` and `.geojson` file in the `--out_folder`
 
+The points can be in any coordinate system; they are reprojected to that of the raster. Points outside the raster, or on pixels that are nodata in all bands, are left out and their number is printed.
+
 If you want to specify the channel names in the raster, you can pass a `.txt`-file to the `--band_names` argument. The file should have each band name on their own row:
 
 ```bash
@@ -210,7 +212,7 @@ point-eo postprocess_prediction ^
     --label_map test_project\\analysis\\demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-02T14-57-21_label_map.txt
 ```
 
-The files are named `demo_S.tif` for the classification and `demo_M.tif` for the maximum confidence raster.
+The files are named `demo_S.tif` for the classification and `demo_M.tif` for the maximum confidence raster. The values in `demo_S.tif` are positions in the label map, starting from 0. Pixels without a prediction are nodata: 65535 in `demo_S.tif` and 0 in `demo_M.tif`.
 
 Final classification with paletted values corresponding to the most probable class:
 

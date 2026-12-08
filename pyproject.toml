@@ -1,6 +1,6 @@
 [project]
 name = "point-eo"
-version = "0.1.0"
+version = "0.1.1"
 description = "Python library and CLI for training machine learning models on point-based EO data and large rasters."
 readme = "README.md"
 license = "Apache-2.0"

@@ -1,5 +1,38 @@
-## Unreleased
+## 0.1.1
 
+Fixes for commands that gave wrong or missing results without an error. Some outputs differ from 0.1.0. Models do not need to be retrained.
+
+`sample_raster`:
+
+- Points are reprojected to the CRS of the raster. Before, points in another CRS were sampled as zeros.
+- Points outside the raster, or on pixels that are nodata in all bands, are dropped from both the `.csv` and the `.geojson`.
+- `--dropna 0` works. `--dropna` drops the given value in addition to the raster's nodata.
+- `--target` is required. Dots in input file names no longer truncate output names.
+
+`predict`:
+
+- A raster with the wrong number of bands is an error. Before, the run succeeded without producing any tiles.
+- Errors from the model or from `gdalbuildvrt` stop the run.
+- `--extent` is reprojected to the CRS of the raster.
+- Known and not yet fixed: the first pixel column is not predicted, nodata pixels near data are classified, and the output CRS is `--crs` (default `EPSG:3067`) regardless of the input.
+
+Post-processing:
+
+- Pixels without a prediction are nodata in `_S.tif` (65535) and `_M.tif` (0). Before, they were class 0.
+- `set_band_description` no longer adds a newline to band names, and requires as many labels as there are bands.
+- Colour maps have 60 distinct colours.
+
+`analysis` and `feature_selection`:
+
+- String class labels work.
+- `--random_seed` makes the results reproducible. `--no_permutation_importance` and `--n_splits 1` work.
+- Logistic regression coefficients are computed on features standardised one by one, so they differ from 0.1.0.
+- Fixed crashes with fewer than 3 features, with two classes in logistic regression, and with `--sequential_feature_selector` without `--n_features_to_select`.
+
+Project:
+
+- Running `point-eo` without a command is an error.
+- Tests check the outputs using generated data, and run on Linux and Windows in GitHub Actions.
 - The environment is managed with pixi (`pixi.lock`). `environment.yaml` is removed.
 - All Python dependencies are declared in `pyproject.toml`, with upper limits for `scikit-learn`, `tpot` and `setuptools`.
 - The demo raster `data/s2_2018_lataseno.tif` is now in `EPSG:3067` like the demo points, declares 0 as nodata, has named bands and is compressed (72 MB to 42 MB). Pixel values are unchanged.
