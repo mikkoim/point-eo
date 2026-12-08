@@ -11,6 +11,8 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegressionCV
 from sklearn.inspection import permutation_importance
 from sklearn.model_selection import cross_val_score
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
 def add_args(subparser):
     parser = subparser.add_parser(
@@ -111,10 +113,10 @@ def main(args):
 
     out_folder = Path(args.out_folder)
     out_folder.mkdir(parents=True, exist_ok=True)
-    out_stem = Path(f"{args.out_prefix}__{input_stem}__{uid}")
+    out_stem = f"{args.out_prefix}__{input_stem}__{uid}"
 
     logging.basicConfig(
-        filename=out_folder / out_stem.with_suffix(".log"),
+        filename=out_folder / f"{out_stem}.log",
         filemode="w",
         format="%(message)s",
         level=logging.INFO,
@@ -180,9 +182,7 @@ def main(args):
     X = dfX.to_numpy()
     y = dfY.astype("category")
 
-    y_true = []
-    y_pred = []
-    model = RandomForestClassifier()
+    model = RandomForestClassifier(random_state=args.random_seed)
     logging.info("Fitting baseline Random Forest classifier with 5 cross validation folds")
     scores = cross_val_score(model, X, y, cv=5, scoring="f1_weighted")
     logging.info("%0.2f f1_weighted with a standard deviation of %0.2f" % (scores.mean(), scores.std()))
@@ -194,7 +194,7 @@ def main(args):
         X,
         y,
         n_repeats=10,
-        random_state=42,
+        random_state=42 if args.random_seed is None else args.random_seed,
         n_jobs=-1,
         scoring="f1_weighted",
     )
@@ -207,7 +207,7 @@ def main(args):
 
     if args.sequential_feature_selector:
         logging.info("\n\n### SEQUENTIAL FEATURE SELECTION ###")
-        n_features = args.n_features_to_select
+        n_features = args.n_features_to_select or "auto"
         direction = args.direction
         logging.info("SequentialFeatureSelector with %s features. Direction: '%s'", n_features, direction)
         print("Fitting selector...")
@@ -223,25 +223,34 @@ def main(args):
     if args.logistic_regression_coefficients:
         logging.info("\n\n### LOGISTIC REGRESSION (MAXENT) ###")
         logging.info("!!! This is an experimental feature !!!")
-        model = LogisticRegressionCV(solver="liblinear")
+        # Features are standardised one by one, so coefficients are comparable
+        model = make_pipeline(
+            StandardScaler(),
+            LogisticRegressionCV(solver="liblinear", random_state=args.random_seed),
+        )
         logging.info("Fitting Logistic Regression (MaxEnt) classifier with 5 cross validation folds")
         logging.info("The classifier is an one-vs-rest classifier")
         scores = cross_val_score(model, X, y, cv=5, scoring="f1_weighted")
         logging.info("%0.2f f1_weighted with a standard deviation of %0.2f" % (scores.mean(), scores.std()))
 
-        model.fit((X - X.mean())/X.std(), y)
+        model.fit(X, y)
 
-        B = model.coef_
-        fig, ax = plt.subplots(figsize=(len(y.cat.categories)*1.2, len(feature_names)*0.4))
+        B = model[-1].coef_
+        classes = model[-1].classes_
+        if len(classes) == 2:
+            # A single row of coefficients, for the odds of the second class
+            classes = classes[1:]
+        figsize = (max(5, len(classes) * 1.2), max(4, len(feature_names) * 0.4))
+        fig, ax = plt.subplots(figsize=figsize)
         sns.heatmap(B.T,
                     ax=ax,
-                    xticklabels=y.cat.categories,
+                    xticklabels=classes,
                     yticklabels=feature_names,
                     annot=True,
                     cmap=sns.color_palette("vlag", as_cmap=True))
         plt.title(f"Name: {args.out_prefix}\nDataset: {args.input} \nTimestamp: {uid}\nModel mean f1: {scores.mean():.2f}")
         outname = out_folder / f"{out_stem}_logreg_coefficients"
-        df_logreg = pd.DataFrame(data=B.T, columns=y.cat.categories, index=feature_names)
+        df_logreg = pd.DataFrame(data=B.T, columns=classes, index=feature_names)
         df_logreg.index.name = "feature"
         df_logreg.to_csv(f"{outname}.csv")
         plt.tight_layout()

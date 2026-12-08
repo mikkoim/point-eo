@@ -45,15 +45,15 @@ File references are relative to `src/point_eo/scripts/`.
 
 | ID | Sev | Bug | Evidence | Fix | When |
 |----|-----|-----|----------|-----|------|
-| B21 | S1 | `--random_seed` does not seed the random forest (`analysis.py:78`) | Reproduced: 64 predictions differed between identical runs | Pass `random_state` | now |
-| B22 | S2 | `--no_permutation_importance` is never read | Reproduced: the plot is still made | Skip the computation | now |
-| B23 | S2 | `--random_seed` is never read in `feature_selection`; `--remove_classes_smaller_than` is never read in `tpot_train` (hard-coded 6, `tpot_train.py:116`) | By reading | Use the seed; the `tpot_train` flag goes away with TPOT | now |
-| B24 | S1 | Logistic regression standardises with one mean and std over the whole matrix, not per feature, so coefficients are not comparable (`feature_selection.py:232`) | By reading | `StandardScaler` in a pipeline | now |
-| B25 | S2 | `--sequential_feature_selector` without `--n_features_to_select` raises `InvalidParameterError` | Reproduced | Default `"auto"` | now |
-| B26 | S2 | Logistic regression with two classes crashes (`coef_` has one row) | Reproduced | Handle the binary case | now |
-| B27 | S2 | String class labels fail only *after* cross-validation, at `analysis.py:444` | Reproduced | Read labels as strings at load time and never cast them back. Most real labels are strings | now |
-| B28 | S2 | `--n_splits 1` is documented as a single split but raises | Reproduced | Implement with `train_test_split` or fix the help text | now |
-| B29 | S2 | Fewer than 3 features gives `LinAlgError` (figure height 0, `analysis.py:487`) | Reproduced with 2 features | `max(3, n / 3)` | now |
+| B21 | S1 | `--random_seed` does not seed the random forest (`analysis.py:78`) | Reproduced: 64 predictions differed between identical runs | Pass `random_state` | fixed 0.1.1 |
+| B22 | S2 | `--no_permutation_importance` is never read | Reproduced: the plot is still made | Skip the computation | fixed 0.1.1 |
+| B23 | S2 | `--random_seed` is never read in `feature_selection`; `--remove_classes_smaller_than` is never read in `tpot_train` (hard-coded 6, `tpot_train.py:116`) | By reading | Use the seed. The `tpot_train` flag is left as is and goes away with TPOT | fixed 0.1.1 |
+| B24 | S1 | Logistic regression standardises with one mean and std over the whole matrix, not per feature, so coefficients are not comparable (`feature_selection.py:232`) | By reading | `StandardScaler` in a pipeline | fixed 0.1.1 |
+| B25 | S2 | `--sequential_feature_selector` without `--n_features_to_select` raises `InvalidParameterError` | Reproduced | Default `"auto"` | fixed 0.1.1 |
+| B26 | S2 | Logistic regression with two classes crashes (`coef_` has one row) | Reproduced | Handle the binary case | fixed 0.1.1 |
+| B27 | S2 | String class labels fail only *after* cross-validation, at `analysis.py:444` | Reproduced | No cast to `int`: labels keep the type pandas reads, so string labels work and numeric labels behave as in 0.1.0. Treating every label as a string would re-sort numeric classes (`1, 10, 2`), so that comes with the class codes in 0.2.0 (plan 03) | fixed 0.1.1 |
+| B28 | S2 | `--n_splits 1` is documented as a single split but raises | Reproduced | Implement with `train_test_split` or fix the help text | fixed 0.1.1 |
+| B29 | S2 | Fewer than 3 features gives `LinAlgError` (figure height 0, `analysis.py:487`) | Reproduced with 2 features | `max(3, n / 3)` | fixed 0.1.1 |
 | B30 | S2 | The default separator `;` and decimal `,` do not match what `sample_raster` writes; the error is an unrelated `n_splits` message | Reproduced | Default to `,` and `.`, and fail clearly if the table has one column. Changes behaviour: note it in the changelog | 04 |
 | B31 | S3 | `logging.basicConfig` works once per process and a stream handler is added on every call. ANSI colour codes end up in the log file | Reproduced: two runs in one process gave one log file | Module loggers, handlers set up and removed by the CLI | 04 |
 | B32 | S3 | `build_tpot` writes a temporary module into the working directory, leaves it there on errors, and can collide between parallel runs (`analysis.py:49-75`) | By reading | Delete `--tpot_model` and `build_tpot` with TPOT | 05 |

@@ -17,7 +17,7 @@ from sklearn.metrics import (
     f1_score,
     precision_score,
 )
-from sklearn.model_selection import StratifiedKFold
+from sklearn.model_selection import StratifiedKFold, StratifiedShuffleSplit
 from pathlib import Path
 
 
@@ -80,6 +80,7 @@ def build_rf(args):
         n_estimators=args.n_estimators,
         criterion=args.criterion,
         max_depth=args.max_depth,
+        random_state=args.random_seed,
         n_jobs=-1,
     )
     return rf
@@ -175,7 +176,7 @@ def classification_reportX(
 def confusion_matrixX(
     y_true, y_pred, classes, figsize=(15, 15), fonts=(18, 10, 18), rotate=True
 ):
-    cm = confusion_matrix(y_true, y_pred, normalize="true")
+    cm = confusion_matrix(y_true, y_pred, labels=classes, normalize="true")
     fig, ax = plt.subplots(figsize=figsize)
 
     mask = np.zeros_like(cm)
@@ -269,7 +270,7 @@ def add_args(subparser):
         type=int,
         default=5,
         help="The number of cross-validation folds. If set as 1, calculates a single "
-        "train-test-split validation. Default 5",
+        "stratified train-test split with 20 %% of the data for testing. Default 5",
     )
     parser.add_argument(
         "--remove_classes_smaller_than",
@@ -312,10 +313,10 @@ def main(args):
 
     out_folder = Path(args.out_folder)
     out_folder.mkdir(parents=True, exist_ok=True)
-    out_stem = Path(f"{args.out_prefix}__{input_stem}__{uid}")
+    out_stem = f"{args.out_prefix}__{input_stem}__{uid}"
 
     logging.basicConfig(
-        filename=out_folder / out_stem.with_suffix(".log"),
+        filename=out_folder / f"{out_stem}.log",
         filemode="w",
         format="%(message)s",
         level=logging.INFO,
@@ -389,9 +390,14 @@ def main(args):
     y_pred = []
 
     # Initialize cross-validation
-    skf = StratifiedKFold(
-        n_splits=args.n_splits, shuffle=True, random_state=args.random_seed
-    )
+    if args.n_splits == 1:
+        splitter = StratifiedShuffleSplit(
+            n_splits=1, test_size=0.2, random_state=args.random_seed
+        )
+    else:
+        splitter = StratifiedKFold(
+            n_splits=args.n_splits, shuffle=True, random_state=args.random_seed
+        )
 
     logging.info(bold + red + "\n\n### Starting cross-validation ###\n" + RESET)
 
@@ -405,7 +411,7 @@ def main(args):
 
     # Perform cross validation with intermediate outputs
     dfs = []
-    for i, (train, test) in enumerate(skf.split(X, y)):
+    for i, (train, test) in enumerate(splitter.split(X, y)):
         X_train = X[train, :]
         X_test = X[test, :]
         y_train = y[train]
@@ -421,8 +427,11 @@ def main(args):
         acc, prec, f1 = evaluate_rf(model, X_test, y_test)
 
         y_pred_fold = model.predict(X_test)
-        y_true = np.concatenate((y_true, y_test))
-        y_pred = np.concatenate((y_pred, y_pred_fold))
+        y_true.append(y_test)
+        y_pred.append(y_pred_fold)
+
+        if args.no_permutation_importance:
+            continue
 
         # Calculate permutation importance
         result = permutation_importance(
@@ -439,11 +448,10 @@ def main(args):
         dfmelt_perm = dfmelt_perm.rename(columns={"index": "repetition"})
         dfs.append(dfmelt_perm)
 
-    dfmelt_perm = pd.concat(dfs)
-
-    y_true = y_true.astype(int)
-    y_pred = y_pred.astype(int)
-    classes = model.classes_
+    # The labels keep the type they have in the table: numbers or strings
+    y_true = np.concatenate(y_true)
+    y_pred = np.concatenate(y_pred)
+    classes = np.unique(y)
     pred_df = pd.DataFrame({"y_true": y_true, "y_pred": y_pred})
 
     logging.info(bold + green + f"\nOverall results:")
@@ -460,8 +468,8 @@ def main(args):
 
     logging.info(
         classification_reportX(
-            y_true.astype(int),
-            y_pred.astype(int),
+            y_true,
+            y_pred,
             zero_division=0,
             figsize=(12, 5),
             fonts=cr_fonts,
@@ -484,16 +492,22 @@ def main(args):
     logging.info(green + f"Saved predictions to {outname}" + RESET + "\n")
 
     # Permutation importance
-    plt.figure(figsize=(5, len(feature_names) // 3))
-    sns_plot = sns.boxplot(data=dfmelt_perm, x="value", y="variable")
-    plt.title(f"Name: {args.out_prefix}\nDataset: {args.input} \nTimestamp: {uid}")
-    outname = out_folder / f"{out_stem}_permutation_importance"
-    plt.tight_layout()
-    sns_plot.get_figure().savefig(f"{outname}.png")
-    logging.info(green + f"Saved permutation importance to {outname}.png" + RESET)
-    if args.save_permutation_importance:
-        dfmelt_perm.to_csv(f"{outname}.csv", index=False)
-        logging.info(green + f"Saved permutation importance to {outname}.csv" + RESET)
+    if not args.no_permutation_importance:
+        dfmelt_perm = pd.concat(dfs)
+        plt.figure(figsize=(5, max(3, len(feature_names) // 3)))
+        sns_plot = sns.boxplot(data=dfmelt_perm, x="value", y="variable")
+        plt.title(
+            f"Name: {args.out_prefix}\nDataset: {args.input} \nTimestamp: {uid}"
+        )
+        outname = out_folder / f"{out_stem}_permutation_importance"
+        plt.tight_layout()
+        sns_plot.get_figure().savefig(f"{outname}.png")
+        logging.info(green + f"Saved permutation importance to {outname}.png" + RESET)
+        if args.save_permutation_importance:
+            dfmelt_perm.to_csv(f"{outname}.csv", index=False)
+            logging.info(
+                green + f"Saved permutation importance to {outname}.csv" + RESET
+            )
 
     # Fit the final model
     model.fit(X, y)
