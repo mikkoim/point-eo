@@ -88,13 +88,21 @@ def clip_arr(C_arr, c, Ax, clip_buffer, crs):
     return out_C_buf.rio.clip([clipper])
 
 
+def clip_to_cell(Fx, cell):
+    """Fx.rio.clip that raises NoDataInBounds for cells outside the raster"""
+    pixel_centres = shapely.geometry.box(
+        float(Fx.x.min()), float(Fx.y.min()), float(Fx.x.max()), float(Fx.y.max())
+    )
+    if not cell.intersects(pixel_centres):
+        raise NoDataInBounds("The cell is outside the raster")
+    return Fx.rio.clip([cell], from_disk=True)
+
+
 def check_cell(Fx, cell):
     try:
-        Ax = Fx.rio.clip([cell], from_disk=True)
+        Ax = clip_to_cell(Fx, cell)
         return not da.all(Ax == da.zeros_like(Ax)).compute()
     except NoDataInBounds:
-        return False
-    except ValueError:
         return False
     except np.core._exceptions._ArrayMemoryError:
         print("ArrayMemoryError. Setting cell as True")
@@ -127,7 +135,7 @@ def calculate(
                 pbar.update(1)
         else:
             try:
-                Ax = Fx.rio.clip([c], from_disk=True)
+                Ax = clip_to_cell(Fx, c)
                 if not da.all(Ax == da.zeros_like(Ax)).compute():
                     C_arr = full_inference_numpy(np.asarray(Ax.compute()), model)
 
@@ -153,9 +161,6 @@ def calculate(
             except NoDataInBounds:
                 if verbose == 2:
                     print(f"NoDataInBounds in {i}")
-            except ValueError:
-                if verbose == 2:
-                    print(f"ValueError in {i}")
             if pbar:
                 pbar.update(1)
             i += 1
@@ -166,6 +171,11 @@ def merge_folder(folder, output, crs="EPSG:3067"):
     folder = Path(folder)
 
     filelist = list(folder.glob("*.tif"))
+    if not filelist:
+        raise RuntimeError(
+            f"No tiles were written to {folder}. "
+            "The raster (within the extent) contains no data."
+        )
     filelist = [str(x.resolve()) + "\n" for x in filelist]
     with open(folder / "filelist.txt", "w") as f:
         f.writelines(filelist)
@@ -179,8 +189,25 @@ def merge_folder(folder, output, crs="EPSG:3067"):
             "-a_srs",
             crs,
             output,
-        ]
+        ],
+        check=True,
     )
+
+
+def check_band_count(model, n_bands):
+    n_features = getattr(model, "n_features_in_", None)
+    if n_features is not None and n_features != n_bands:
+        raise ValueError(
+            f"The model expects {n_features} bands, but the raster has {n_bands}"
+        )
+
+
+def read_extent(path, raster_crs):
+    """Reads the extent geometries in the CRS of the raster"""
+    extent = gpd.read_file(path)
+    if extent.crs is None:
+        raise ValueError(f"The extent {path} has no CRS")
+    return extent.to_crs(raster_crs)
 
 
 def add_args(subparser):
@@ -257,9 +284,7 @@ def main(args):
     input_file = Path(args.input_raster)
     model_file = Path(args.model)
     out_folder = Path(args.out_folder) / f"{input_file.stem}_patches"
-    try:
-        out_folder.mkdir(exist_ok=False, parents=True)
-    except FileExistsError:
+    if out_folder.exists():
         print(f"Output folder '{out_folder}' already exists. Change the folder name to prevent overwrigin. Exiting.")
         exit(1)
     out_final = Path(args.out_folder)
@@ -279,6 +304,7 @@ def main(args):
         lock=False,
         parallel=True,
     )
+    check_band_count(model, Fx.rio.count)
 
     # if args.extent:
     #     # Clip the raster to the maximum bounds of the extent file
@@ -289,6 +315,17 @@ def main(args):
     grid_cells = create_cell_grid(Fx, args.cell_size)
     cell = gpd.GeoDataFrame(grid_cells, columns=["geometry"], crs=args.crs)
     cell = cell.buffer(args.cell_buffer, cap_style=3, join_style=2)
+
+    # If an extent shp is provided, it is used
+    if args.extent:
+        extent = read_extent(args.extent, Fx.rio.crs or args.crs)
+        calc_cells = cell.geometry.apply(lambda x: extent.intersects(x).any()).values
+        if calc_cells.sum() == 0:
+            raise Exception("Zero cells to be calculated! Check the extent and its CRS.")
+
+    # Created only after the inputs have been checked, so that a failed run
+    # does not block the next one
+    out_folder.mkdir(parents=True)
     cell.to_file(out_final / "cell_grid.geojson")
 
     # Print cell size
@@ -303,13 +340,7 @@ def main(args):
     else:
         si = args.start_index
 
-    # If an extent shp is provided, it is used
-    if args.extent:
-        extent = gpd.read_file(args.extent)
-        calc_cells = cell.geometry.apply(lambda x: extent.intersects(x).any()).values
-        if calc_cells.sum() == 0:
-            raise Exception("Zero cells to be calculated! Check the extent and its CRS.")
-    elif args.calculate_empty:
+    if not args.extent and args.calculate_empty:
         # otherwise find empty cells in parallel if calculate_empty is assigned
         try:
             # If the empty cells have been calculated they are cached
@@ -323,7 +354,7 @@ def main(args):
 
             calc_cells = [x for x in calc_cells]
             np.save(out_folder / "empty_index.npy", calc_cells)
-    else:
+    elif not args.extent:
         calc_cells = np.full(len(grid_cells), True)
 
     # Actual calculation and saving of cells

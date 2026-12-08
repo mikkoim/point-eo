@@ -7,9 +7,11 @@ the pipeline; the tests should not need to change.
 
 from dataclasses import dataclass
 
+import geopandas as gpd
 import numpy as np
 import pytest
 import rasterio as rio
+import shapely
 
 from conftest import (
     BANDS,
@@ -101,9 +103,53 @@ def test_result_does_not_depend_on_cell_size(tmp_path, model_path, raster_path):
     np.testing.assert_array_equal(small.proba, large.proba)
 
 
-@pytest.mark.xfail(strict=True, reason="B7: the mismatch is silently skipped")
 def test_wrong_band_count_raises(tmp_path, model_path, raster_data):
     raster = write_raster(tmp_path / "three_bands.tif", raster_data[:3])
 
     with pytest.raises(ValueError, match="band"):
         predict(model_path, raster, tmp_path / "out")
+
+    # Nothing is left behind to block the next run
+    assert not (tmp_path / "out" / "three_bands_patches").exists()
+
+
+def test_raster_without_data_raises(tmp_path, model_path, raster_data):
+    raster = write_raster(tmp_path / "empty.tif", raster_data * 0)
+
+    with pytest.raises(RuntimeError, match="No tiles"):
+        predict(model_path, raster, tmp_path / "out")
+
+
+@pytest.mark.parametrize("option", [(), ("--calculate_empty",)])
+def test_optional_paths_run(tmp_path, model_path, raster_path, option):
+    predict(model_path, raster_path, tmp_path / "out", *option)
+
+
+def write_extent(path, rows, cols, crs):
+    """Polygon covering the given pixel range, in crs"""
+    (x0, y0), (x1, y1) = TRANSFORM * (cols[0], rows[0]), TRANSFORM * (cols[1], rows[1])
+    extent = gpd.GeoSeries([shapely.box(x0, y1, x1, y0)], crs=CRS)
+    extent.to_crs(crs).to_file(path)
+    return path
+
+
+def test_extent_is_reprojected(tmp_path, model_path, raster_path):
+    area = {"rows": (36, 40), "cols": (52, 56)}
+    native = write_extent(tmp_path / "native.gpkg", **area, crs=CRS)
+    lonlat = write_extent(tmp_path / "lonlat.gpkg", **area, crs="EPSG:4326")
+
+    expected = predict(model_path, raster_path, tmp_path / "a", "--extent", native)
+    result = predict(model_path, raster_path, tmp_path / "b", "--extent", lonlat)
+
+    assert expected.proba.shape[1:] != (HEIGHT, WIDTH)
+    assert result.transform == expected.transform
+    np.testing.assert_array_equal(result.proba, expected.proba)
+
+
+def test_extent_outside_raster_raises(tmp_path, model_path, raster_path):
+    extent = write_extent(tmp_path / "far.gpkg", (900, 910), (900, 910), crs=CRS)
+
+    with pytest.raises(Exception, match="Zero cells"):
+        predict(model_path, raster_path, tmp_path / "out", "--extent", extent)
+
+    assert not (tmp_path / "out" / "synth_patches").exists()

@@ -21,15 +21,15 @@ File references are relative to `src/point_eo/scripts/`.
 
 | ID | Sev | Bug | Evidence | Fix | When |
 |----|-----|-----|----------|-----|------|
-| B7 | S1 | `ValueError` is caught per cell and only printed at `--verbose 2` (`predict.py:156`, also `check_cell` `:97`). A model/raster mismatch looks like success | Reproduced: 8 bands into a 9-band model, exit 0, no tiles | Check band count against `model.n_features_in_` before starting; delete the `except ValueError` | now |
-| B8 | S2 | The `gdalbuildvrt` exit status is ignored (`:174`) | Reproduced with B7: usage text printed, exit 0 | `check=True`; fail if there are no tiles | now |
+| B7 | S1 | `ValueError` is caught per cell and only printed at `--verbose 2` (`predict.py:156`, also `check_cell` `:97`). A model/raster mismatch looks like success | Reproduced: 8 bands into a 9-band model, exit 0, no tiles | Check band count against `model.n_features_in_` before starting; delete the `except ValueError` | fixed 0.1.1 |
+| B8 | S2 | The `gdalbuildvrt` exit status is ignored (`:174`) | Reproduced with B7: usage text printed, exit 0 | `check=True`; fail if there are no tiles | fixed 0.1.1 |
 | B9 | S1 | The first pixel column is never predicted. The grid is built from pixel *centres* and cells extend left of `x0` (`:60-80`) | Reproduced: 2222 columns in, 2221 out; 1579 valid pixels lost | Window-based tiling | 03 |
 | B10 | S1 | Nodata pixels inside a non-empty cell are classified. Which pixels depends on `--cell_size` | Reproduced: 214 856 of 215 089 nodata pixels got probabilities at 3000, 84 856 at 1000 | Per-pixel valid mask | 03 |
 | B11 | S1 | `--crs` defaults to `EPSG:3067` and overrides the raster's CRS (`:248`, `:290`, `:355`). For a raster in another zone the output is georeferenced wrongly | Reproduced with the previous demo raster: `EPSG:25835` in, `EPSG:3067` out | Take the CRS from the input | 03 |
 | B12 | S2 | `--start_index` can never be used: `main` exits if the patch folder exists (`:261`). The error message at `:137` tells users to use it. The `empty_index.npy` cache (`:316`) is unreachable for the same reason | Reproduced | Resume by skipping finished tiles | 03 |
 | B13 | S1 | Output has no nodata value, so "no prediction" and "probability 0" are the same | Reproduced (`nodata None`) | Reserve a nodata value | 03 |
 | B14 | S3 | Probabilities are truncated, not rounded (`:143`); per-pixel sums are typically 251–253 instead of 255. `--bit_depth` above 16 overflows silently | Reproduced (sums); by reading (overflow) | `np.rint`; validate the range | 03 |
-| B15 | S2 | `--extent` is not reprojected | Reproduced: an `EPSG:4326` extent raises "Zero cells to be calculated" | `extent.to_crs(raster_crs)` | now |
+| B15 | S2 | `--extent` is not reprojected | Reproduced: an `EPSG:4326` extent raises "Zero cells to be calculated" | `extent.to_crs(raster_crs)` | fixed 0.1.1 |
 
 ## Post-processing
 
