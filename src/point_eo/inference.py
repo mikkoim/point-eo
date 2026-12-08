@@ -4,12 +4,29 @@ A pixel is classified independently of its neighbours. A pixel is nodata only
 when all its bands are nodata.
 """
 
+import hashlib
+import json
+import logging
 import os
+import pickle
+import shutil
+from dataclasses import dataclass
 from pathlib import Path
 
+import geopandas as gpd
 import numpy as np
 import rasterio as rio
+import rasterio.shutil
+import shapely
+from rasterio.features import geometry_mask
 from rasterio.windows import Window
+from rasterio.windows import transform as window_transform
+from tqdm import tqdm
+
+logger = logging.getLogger(__name__)
+
+# Bump when tiles written by an older version cannot be reused
+TILE_FORMAT = 1
 
 
 def check_band_count(model, n_bands: int) -> None:
@@ -84,56 +101,334 @@ def read_window(src, window: Window, nodata: float | None):
     return data, valid_mask(data, nodata)
 
 
+def read_extent(extent, raster_crs) -> shapely.Geometry:
+    """Union of the extent (path or GeoDataFrame) in the CRS of the raster"""
+    if isinstance(extent, (str, Path)):
+        extent = gpd.read_file(extent)
+    if extent.crs is None:
+        raise ValueError("The extent has no CRS")
+    if raster_crs is None:
+        raise ValueError("The raster has no CRS, so the extent cannot be placed on it")
+    return extent.to_crs(raster_crs).geometry.union_all()
+
+
+def extent_window(geometry, transform, width: int, height: int) -> Window | None:
+    """The part of the raster with pixel centres within the bounds of geometry"""
+    minx, miny, maxx, maxy = geometry.bounds
+    corners = [~transform * (x, y) for x in (minx, maxx) for y in (miny, maxy)]
+    cols, rows = zip(*corners)
+    col0 = max(int(np.ceil(min(cols) - 0.5)), 0)
+    row0 = max(int(np.ceil(min(rows) - 0.5)), 0)
+    col1 = min(int(np.floor(max(cols) - 0.5)) + 1, width)
+    row1 = min(int(np.floor(max(rows) - 0.5)) + 1, height)
+    if col1 <= col0 or row1 <= row0:
+        return None
+    return Window(col0, row0, col1 - col0, row1 - row0)
+
+
+def window_polygon(window: Window, transform) -> shapely.Polygon:
+    col0, row0 = window.col_off, window.row_off
+    col1, row1 = col0 + window.width, row0 + window.height
+    corners = [(col0, row0), (col1, row0), (col1, row1), (col0, row1)]
+    return shapely.Polygon([transform * corner for corner in corners])
+
+
+@dataclass
+class Product:
+    """One of the output rasters"""
+
+    suffix: str
+    dtype: str
+    nodata: int
+    descriptions: list[str]
+    scale: float | None = None
+    resampling: str = "average"  # of the overviews
+
+    def profile(self, grid: dict) -> dict:
+        return dict(
+            grid,
+            driver="GTiff",
+            count=len(self.descriptions),
+            dtype=self.dtype,
+            nodata=self.nodata,
+            tiled=True,
+            compress="deflate",
+            bigtiff="if_safer",
+        )
+
+    def describe(self, dst) -> None:
+        for i, name in enumerate(self.descriptions):
+            dst.set_band_description(i + 1, name)
+        if self.scale is not None:
+            dst.scales = [self.scale] * len(self.descriptions)
+
+
+@dataclass
+class PredictionResult:
+    outputs: dict[str, Path]  # "proba" -> path of the raster
+    tiles_dir: Path | None  # None unless the tiles were kept
+
+
+def load_model(model):
+    """The model and a hash that identifies it. `model` may be a path to a pickle"""
+    if isinstance(model, (str, Path)):
+        content = Path(model).read_bytes()
+        return pickle.loads(content), hashlib.sha256(content).hexdigest()
+    return model, hashlib.sha256(pickle.dumps(model)).hexdigest()
+
+
+def tile_path(tiles_dir: Path, product: Product, window: Window) -> Path:
+    return tiles_dir / f"{product.suffix}_{window.row_off:07d}_{window.col_off:07d}.tif"
+
+
+def write_atomically(path: Path, data: np.ndarray, product: Product, grid: dict) -> None:
+    temporary = path.with_name(path.name + ".tmp")
+    with rio.open(temporary, "w", **product.profile(grid)) as dst:
+        product.describe(dst)
+        dst.write(data)
+    os.replace(temporary, path)
+
+
+def merge_tiles(
+    tiles_dir: Path, windows: list[Window], product: Product, grid: dict, out_path: Path
+) -> None:
+    """Joins the tiles into a Cloud Optimized GeoTIFF. Missing tiles are nodata"""
+    mosaic = tiles_dir / "mosaic.tmp"
+    with rio.open(mosaic, "w", sparse_ok=True, **product.profile(grid)) as dst:
+        product.describe(dst)
+        for window in windows:
+            path = tile_path(tiles_dir, product, window)
+            if path.exists():
+                with rio.open(path) as src:
+                    dst.write(src.read(), window=window)
+
+    temporary = out_path.with_name(out_path.name + ".tmp")
+    rasterio.shutil.copy(
+        mosaic,
+        temporary,
+        driver="COG",
+        compress="deflate",
+        bigtiff="if_safer",
+        overview_resampling=product.resampling,
+    )
+    os.replace(temporary, out_path)
+    mosaic.unlink()
+
+
+def read_manifest(tiles_dir: Path) -> dict | None:
+    try:
+        return json.loads((tiles_dir / "manifest.json").read_text())
+    except FileNotFoundError:
+        return None
+
+
+def remove_tiles(tiles_dir: Path) -> None:
+    """Deletes a tile folder, but only one that predict_raster has made"""
+    if read_manifest(tiles_dir) is None and any(tiles_dir.iterdir()):
+        raise FileExistsError(
+            f"{tiles_dir} has no manifest.json, so it is not deleted. Remove it by hand"
+        )
+    shutil.rmtree(tiles_dir)
+
+
+def prepare_tiles_dir(
+    tiles_dir: Path, manifest: dict, out_paths: list[Path], overwrite: bool
+) -> None:
+    """Creates the tile folder, or checks that its tiles can be reused"""
+    if tiles_dir.exists() and overwrite:
+        remove_tiles(tiles_dir)
+
+    if tiles_dir.exists():
+        previous = read_manifest(tiles_dir)
+        if previous is None:
+            raise FileExistsError(f"{tiles_dir} exists and has no manifest.json")
+        changed = sorted(
+            key
+            for key in manifest.keys() | previous.keys()
+            if manifest.get(key) != previous.get(key)
+        )
+        if changed:
+            raise FileExistsError(
+                f"{tiles_dir} holds tiles of a run with a different {', '.join(changed)}. "
+                "Use overwrite to start again, or another output folder"
+            )
+        logger.info("Resuming from %s", tiles_dir)
+        return
+
+    existing = [str(path) for path in out_paths if path.exists()]
+    if existing and not overwrite:
+        raise FileExistsError(
+            f"{', '.join(existing)} already exists. Use overwrite to replace it"
+        )
+    tiles_dir.mkdir(parents=True)
+    (tiles_dir / "manifest.json").write_text(json.dumps(manifest, indent=2))
+
+
 def predict_raster(
     model,
     input_path: str | Path,
     output_dir: str | Path,
     *,
-    tile_size: int = 512,
+    extent=None,
+    tile_size: int | None = None,
     bit_depth: int = 8,
     nodata: float | None = None,
-) -> Path:
-    """Writes the class probabilities of a raster to `<input>_C.tif`.
+    assign_crs=None,
+    name: str | None = None,
+    overwrite: bool = False,
+    keep_tiles: bool = False,
+    progress: bool = False,
+) -> PredictionResult:
+    """Writes the class probabilities of a raster to `<name>_C.tif`.
 
-    The output has the grid of the input, one band per class named after it,
-    and values scaled to 0..1 by the band scale.
+    The raster is classified tile by tile. A run that was interrupted continues
+    from the finished tiles when called again with the same inputs.
+
+    Args:
+        model: fitted classifier with `predict_proba`, or the path to a pickle
+        input_path: raster with the bands in the order of the training data
+        output_dir: folder for the outputs and, during the run, the tiles
+        extent: path or GeoDataFrame, only pixels with their centre inside are
+            classified and the output is cropped to its bounds
+        tile_size: side of the tiles in pixels, 512 if not given
+        bit_depth: 8 or 16 bit probabilities
+        nodata: value that marks nodata, instead of the mask of the raster
+        assign_crs: CRS of the output, only for rasters without one
+        name: start of the output file names, default `<input>__<model>`
+        overwrite: discard earlier outputs and tiles
+        keep_tiles: do not delete the tiles after joining them
+        progress: show a progress bar
+
+    The outputs are Cloud Optimized GeoTIFFs with the grid of the input. The
+    probability raster has one band per class, in the order of `model.classes_`
+    and named after it, scaled to 0..1 by the band scale.
     """
-    if tile_size < 1:
+    if tile_size is not None and tile_size < 1:
         raise ValueError(f"tile_size must be positive, not {tile_size}")
-    out_path = Path(output_dir) / f"{Path(input_path).stem}_C.tif"
-    temporary = out_path.with_name(out_path.name + ".tmp")
+    if name is None:
+        name = Path(input_path).stem
+        if isinstance(model, (str, Path)):
+            name = f"{name}__{Path(model).stem}"
+    model, model_hash = load_model(model)
     classes = [str(c) for c in model.classes_]
-    out_nodata = 2**bit_depth - 1
+    out_dir = Path(output_dir)
+    tiles_dir = out_dir / f"{name}_tiles"
+
+    probability_nodata = 2**bit_depth - 1
+    products = {
+        "proba": Product(
+            "C",
+            f"uint{bit_depth}",
+            probability_nodata,
+            classes,
+            scale=1 / (probability_nodata - 1),
+        )
+    }
+    out_paths = {key: out_dir / f"{name}_{p.suffix}.tif" for key, p in products.items()}
 
     with rio.open(input_path) as src:
         check_band_count(model, src.count)
-        profile = dict(
-            driver="GTiff",
-            width=src.width,
-            height=src.height,
-            count=len(classes),
-            dtype=f"uint{bit_depth}",
-            nodata=out_nodata,
-            crs=src.crs,
-            transform=src.transform,
-            tiled=True,
-            compress="deflate",
-            bigtiff="if_safer",
-        )
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        any_valid = False
-        with rio.open(temporary, "w", **profile) as dst:
-            for i, name in enumerate(classes):
-                dst.set_band_description(i + 1, name)
-            dst.scales = [1 / (out_nodata - 1)] * len(classes)
-            for window in tile_windows(src.width, src.height, tile_size):
-                data, valid = read_window(src, window, nodata)
-                any_valid = any_valid or valid.any()
-                proba = predict_array(model, data, valid)
-                dst.write(quantize(proba, bit_depth), window=window)
+        crs = src.crs
+        if assign_crs is not None:
+            if crs is not None:
+                raise ValueError(f"The raster already has a CRS ({crs})")
+            crs = rio.CRS.from_user_input(assign_crs)
+        elif crs is None:
+            logger.warning("%s has no CRS, and neither will the outputs", input_path)
 
-    if not any_valid:
-        temporary.unlink()
-        raise RuntimeError(f"No valid pixels in {input_path}")
-    os.replace(temporary, out_path)
-    return out_path
+        geometry = None
+        crop = Window(0, 0, src.width, src.height)
+        if extent is not None:
+            geometry = read_extent(extent, crs)
+            crop = extent_window(geometry, src.transform, src.width, src.height)
+            if crop is None:
+                raise ValueError("The extent does not overlap the raster")
+        grid = dict(
+            crs=crs,
+            transform=window_transform(crop, src.transform),
+            width=crop.width,
+            height=crop.height,
+        )
+
+        if tile_size is None:
+            previous = None if overwrite else read_manifest(tiles_dir)
+            tile_size = previous["tile_size"] if previous else 512
+
+        # Windows of the output. Those outside the extent are never read
+        windows = tile_windows(crop.width, crop.height, tile_size)
+        if geometry is not None:
+            shapely.prepare(geometry)
+            windows = [
+                w
+                for w in windows
+                if geometry.intersects(window_polygon(w, grid["transform"]))
+            ]
+
+        input_file = Path(input_path)
+        stat = input_file.stat() if input_file.exists() else None
+        manifest = {
+            "tile_format": TILE_FORMAT,
+            "input": str(input_file.resolve()) if stat else str(input_path),
+            "input_size": stat.st_size if stat else None,
+            "input_modified": stat.st_mtime_ns if stat else None,
+            "model": model_hash,
+            "extent": None
+            if geometry is None
+            else hashlib.sha256(shapely.to_wkb(geometry)).hexdigest(),
+            "tile_size": tile_size,
+            "bit_depth": bit_depth,
+            "nodata": None if nodata is None else str(float(nodata)),
+            "crs": None if crs is None else crs.to_string(),
+            "outputs": sorted(products),
+        }
+        prepare_tiles_dir(tiles_dir, manifest, list(out_paths.values()), overwrite)
+
+        todo = [
+            w
+            for w in windows
+            if not all(tile_path(tiles_dir, p, w).exists() for p in products.values())
+        ]
+        for window in tqdm(
+            todo,
+            total=len(windows),
+            initial=len(windows) - len(todo),
+            disable=not progress,
+        ):
+            source = Window(
+                crop.col_off + window.col_off,
+                crop.row_off + window.row_off,
+                window.width,
+                window.height,
+            )
+            data, valid = read_window(src, source, nodata)
+            transform = window_transform(window, grid["transform"])
+            if geometry is not None:
+                valid &= geometry_mask(
+                    [geometry],
+                    out_shape=valid.shape,
+                    transform=transform,
+                    invert=True,
+                )
+            if not valid.any():
+                continue
+            proba = predict_array(model, data, valid)
+            arrays = {"proba": quantize(proba, bit_depth)}
+            tile_grid = dict(
+                crs=crs, transform=transform, width=window.width, height=window.height
+            )
+            for key, product in products.items():
+                path = tile_path(tiles_dir, product, window)
+                write_atomically(path, arrays[key], product, tile_grid)
+
+    first = next(iter(products.values()))
+    if not any(tile_path(tiles_dir, first, w).exists() for w in windows):
+        remove_tiles(tiles_dir)
+        raise RuntimeError(f"No valid pixels in {input_path} within the area to classify")
+
+    for key, product in products.items():
+        merge_tiles(tiles_dir, windows, product, grid, out_paths[key])
+
+    if not keep_tiles:
+        remove_tiles(tiles_dir)
+        tiles_dir = None
+    return PredictionResult(out_paths, tiles_dir)

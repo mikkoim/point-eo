@@ -1,10 +1,13 @@
 """The library functions behind `predict`"""
 
+import geopandas as gpd
 import numpy as np
 import pytest
 import rasterio as rio
+import shapely
 
 from conftest import BANDS, CLASSES, CRS, HEIGHT, TRANSFORM, WIDTH, write_raster
+from point_eo import inference
 from point_eo.inference import predict_array, predict_raster, quantize, valid_mask
 
 
@@ -70,7 +73,8 @@ def test_quantize():
 def test_predict_raster(
     tmp_path, model, raster_path, raster_data, valid, tile_size
 ):
-    out = predict_raster(model, raster_path, tmp_path, tile_size=tile_size)
+    result = predict_raster(model, raster_path, tmp_path, tile_size=tile_size)
+    out = result.outputs["proba"]
 
     with rio.open(out) as src:
         assert src.transform == TRANSFORM
@@ -82,13 +86,18 @@ def test_predict_raster(
     np.testing.assert_allclose(
         proba[:, valid], expected_proba(model, raster_data)[:, valid], atol=0.5 / 254
     )
+    assert result.tiles_dir is None
+    assert [p.name for p in tmp_path.iterdir()] == ["synth_C.tif"]
+    with rio.open(out) as src:
+        assert src.tags(ns="IMAGE_STRUCTURE")["LAYOUT"] == "COG"
 
 
 def test_nodata_override(tmp_path, model, raster_data, valid):
     raster = write_raster(tmp_path / "undeclared.tif", raster_data, nodata=None)
 
-    everything = predict_raster(model, raster, tmp_path / "a")
+    everything = predict_raster(model, raster, tmp_path / "a").outputs["proba"]
     overridden = predict_raster(model, raster, tmp_path / "b", nodata=0)
+    overridden = overridden.outputs["proba"]
 
     assert read_proba(everything)[1].all()
     np.testing.assert_array_equal(read_proba(overridden)[1], valid)
@@ -101,3 +110,124 @@ def test_raster_without_data_leaves_nothing(tmp_path, model, raster_data):
         predict_raster(model, raster, tmp_path / "out")
 
     assert not list((tmp_path / "out").iterdir())
+
+
+def pixel_box(rows, cols):
+    (x0, y0), (x1, y1) = TRANSFORM * (cols[0], rows[0]), TRANSFORM * (cols[1], rows[1])
+    return shapely.box(x0, y1, x1, y0)
+
+
+def test_extent(tmp_path, model, raster_path, raster_data):
+    # A triangle: the lower left half of rows 24-40, columns 32-48
+    corners = [(32, 24), (32, 40), (48, 40)]
+    triangle = shapely.Polygon([TRANSFORM * c for c in corners])
+    extent = gpd.GeoDataFrame(geometry=[triangle], crs=CRS)
+
+    result = predict_raster(model, raster_path, tmp_path, extent=extent, tile_size=7)
+
+    with rio.open(result.outputs["proba"]) as src:
+        assert (src.height, src.width) == (16, 16)
+        assert src.transform * (0, 0) == TRANSFORM * (32, 24)
+    proba, predicted = read_proba(result.outputs["proba"])
+    row, col = np.mgrid[0:16, 0:16]
+    np.testing.assert_array_equal(predicted[col < row], True)
+    np.testing.assert_array_equal(predicted[col > row], False)
+    window = (slice(None), slice(24, 40), slice(32, 48))
+    expected = expected_proba(model, raster_data)[window]
+    np.testing.assert_allclose(
+        proba[:, predicted], expected[:, predicted], atol=0.5 / 254
+    )
+
+
+def test_extent_outside_raster(tmp_path, model, raster_path):
+    extent = gpd.GeoDataFrame(
+        geometry=[pixel_box((900, 910), (900, 910))], crs=CRS
+    )
+
+    with pytest.raises(ValueError, match="does not overlap"):
+        predict_raster(model, raster_path, tmp_path / "out", extent=extent)
+
+    assert not (tmp_path / "out").exists()
+
+
+def test_assign_crs(tmp_path, model, raster_data, raster_path):
+    raster = write_raster(tmp_path / "no_crs.tif", raster_data, crs=None)
+
+    result = predict_raster(model, raster, tmp_path / "out", assign_crs=CRS)
+
+    with rio.open(result.outputs["proba"]) as src:
+        assert src.crs == rio.CRS.from_string(CRS)
+    with pytest.raises(ValueError, match="already has a CRS"):
+        predict_raster(model, raster_path, tmp_path / "out", assign_crs=CRS)
+
+
+class Interrupted(Exception):
+    pass
+
+
+def interrupt_after(monkeypatch, n_tiles):
+    """Makes predict_raster fail when it has classified n_tiles"""
+    calls = []
+
+    def failing(*args):
+        if len(calls) == n_tiles:
+            raise Interrupted
+        calls.append(1)
+        return predict_array(*args)
+
+    monkeypatch.setattr(inference, "predict_array", failing)
+    return calls
+
+
+def test_interrupted_run_resumes(tmp_path, monkeypatch, model, raster_path):
+    run = dict(model=model, input_path=raster_path, output_dir=tmp_path / "out")
+    whole = predict_raster(model, raster_path, tmp_path / "whole", tile_size=16)
+
+    with monkeypatch.context() as patch:
+        interrupt_after(patch, 4)
+        with pytest.raises(Interrupted):
+            predict_raster(**run, tile_size=16)
+    assert not (tmp_path / "out" / "synth_C.tif").exists()
+
+    calls = interrupt_after(monkeypatch, 1000)
+    resumed = predict_raster(**run)  # the tile size is remembered
+
+    # 12 tiles, of which 2 are all nodata and 4 were done
+    assert len(calls) == 6
+    np.testing.assert_array_equal(
+        read_proba(resumed.outputs["proba"])[0], read_proba(whole.outputs["proba"])[0]
+    )
+
+
+def test_tiles_of_another_run_are_not_reused(
+    tmp_path, model, raster_path, raster_data
+):
+    predict_raster(model, raster_path, tmp_path, tile_size=16, keep_tiles=True)
+
+    with pytest.raises(FileExistsError, match="tile_size"):
+        predict_raster(model, raster_path, tmp_path, tile_size=32)
+    other = write_raster(tmp_path / "synth2.tif", raster_data)
+    with pytest.raises(FileExistsError, match="input"):
+        predict_raster(model, other, tmp_path, name="synth")
+
+    result = predict_raster(model, raster_path, tmp_path, tile_size=32, overwrite=True)
+    assert result.outputs["proba"].exists()
+
+
+def test_existing_output_is_not_overwritten(tmp_path, model, raster_path):
+    predict_raster(model, raster_path, tmp_path)
+
+    with pytest.raises(FileExistsError, match="overwrite"):
+        predict_raster(model, raster_path, tmp_path)
+    predict_raster(model, raster_path, tmp_path, overwrite=True)
+
+
+def test_overwrite_keeps_folders_it_did_not_make(tmp_path, model, raster_path):
+    precious = tmp_path / "synth_tiles" / "precious.txt"
+    precious.parent.mkdir()
+    precious.write_text("keep")
+
+    with pytest.raises(FileExistsError, match="manifest"):
+        predict_raster(model, raster_path, tmp_path, overwrite=True)
+
+    assert precious.exists()
