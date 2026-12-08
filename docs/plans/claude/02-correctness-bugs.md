@@ -4,18 +4,18 @@ File references are relative to `src/point_eo/scripts/`.
 
 **Severity:** S1 = wrong or missing results without an error. S2 = crash or feature that does not work. S3 = minor.
 
-**When:** *now* = small fix in the current code. *03*, *04* or *05* = fixed by that plan; do not patch separately unless a release is needed sooner.
+**When:** *fixed 0.1.1* = done. *now* = small fix in the current code. *03*, *04* or *05* = fixed by that plan; do not patch separately unless a release is needed sooner.
 
 ## `sample_raster`
 
 | ID | Sev | Bug | Evidence | Fix | When |
 |----|-----|-----|----------|-----|------|
-| B1 | S1 | Points are never reprojected to the raster CRS (`sample_raster.py:36`) | Reproduced: points in `EPSG:4326` gave 907/907 rows of zeros, exit 0 | `gdf.to_crs(src.crs)`; raise if either CRS is missing | now |
-| B2 | S1 | Points outside the raster or on nodata become ordinary samples; the raster's nodata value is ignored | By reading; B1 shows the outside case | `src.sample(coords, masked=True)`, drop masked rows, report the count | now |
-| B3 | S1 | `--dropna 0` does nothing because `0` is falsy (`:81`); any other value also drops zeros, not that value | Reproduced: all 907 zero rows kept | Make it a nodata override: `if args.dropna is not None`, compare against the value | now |
-| B4 | S1 | A dot in a file name truncates the output name, because of `Path.with_suffix` (`:91-101`). Different inputs can overwrite each other | Reproduced: `s2.v2.tif` wrote `s2.csv` | Build names with f-strings. `analysis` and `feature_selection` use `with_suffix` for the log file too | now |
-| B5 | S1 | The `.geojson` keeps rows that were dropped from the `.csv`, so the two do not line up (`:79-101`) | By reading | Filter the GeoDataFrame once and derive the CSV from it | now |
-| B6 | S2 | `--target` is optional; without it the command fails with `KeyError: '[nan] not in index'` | Reproduced | `required=True`, and check the column exists | now |
+| B1 | S1 | Points are never reprojected to the raster CRS (`sample_raster.py:36`) | Reproduced: points in `EPSG:4326` gave 907/907 rows of zeros, exit 0 | `gdf.to_crs(src.crs)`; raise if either CRS is missing | fixed 0.1.1 |
+| B2 | S1 | Points outside the raster or on nodata become ordinary samples; the raster's nodata value is ignored | By reading; B1 shows the outside case | `src.sample(coords, masked=True)`, drop masked rows, report the count | fixed 0.1.1 |
+| B3 | S1 | `--dropna 0` does nothing because `0` is falsy (`:81`); any other value also drops zeros, not that value | Reproduced: all 907 zero rows kept | `if args.dropna is not None`, compare against the value. Implemented as an extra value to drop, on top of the raster's nodata, so that declared nodata never reaches the table | fixed 0.1.1 |
+| B4 | S1 | A dot in a file name truncates the output name, because of `Path.with_suffix` (`:91-101`). Different inputs can overwrite each other | Reproduced: `s2.v2.tif` wrote `s2.csv` | Build names with f-strings. `analysis` and `feature_selection` use `with_suffix` for the log file too | fixed 0.1.1 |
+| B5 | S1 | The `.geojson` keeps rows that were dropped from the `.csv`, so the two do not line up (`:79-101`) | By reading | Filter the GeoDataFrame once and derive the CSV from it | fixed 0.1.1 |
+| B6 | S2 | `--target` is optional; without it the command fails with `KeyError: '[nan] not in index'` | Reproduced | `required=True`, and check the column exists | fixed 0.1.1 |
 
 ## `predict`
 

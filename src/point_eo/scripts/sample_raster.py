@@ -1,4 +1,5 @@
 import geopandas as gpd
+import numpy as np
 import rasterio as rio
 from pathlib import Path
 from pprint import pprint
@@ -8,7 +9,7 @@ def add_args(subparser):
     parser = subparser.add_parser("sample_raster")
     parser.add_argument("--input", type=str, required=True)
     parser.add_argument("--input_raster", type=str, required=True)
-    parser.add_argument("--target", type=str, help="target column")
+    parser.add_argument("--target", type=str, required=True, help="target column")
     parser.add_argument(
         "--rename_target", type=str, help="target column is renamed to this"
     )
@@ -17,27 +18,53 @@ def add_args(subparser):
     )
     parser.add_argument(
         "--dropna",
-        type=int,
+        type=float,
         default=None,
-        help="drops rows with all values as this value",
+        help="also drops points where all bands have this value. Points outside "
+        "the raster or on its nodata value are always dropped",
     )
     parser.add_argument("--out_prefix", type=str, default="")
     parser.add_argument("--out_folder", type=str, default=".")
     parser.add_argument("--shp", action="store_true")
 
 
+def sample_points(gdf, src):
+    """Samples all bands of src at the points.
+
+    Returns the values (points, bands) and a boolean array that is False for
+    points outside the raster or where all bands are nodata.
+    """
+    if gdf.crs is None:
+        raise ValueError("The points have no CRS")
+    if src.crs is None:
+        raise ValueError("The raster has no CRS")
+    points = gdf.geometry.to_crs(src.crs)
+
+    values = np.empty((len(gdf), src.count), dtype=src.dtypes[0])
+    has_data = np.zeros(len(gdf), dtype=bool)
+    samples = src.sample(zip(points.x, points.y), masked=True)
+    for i, sample in enumerate(samples):
+        values[i] = sample.data
+        has_data[i] = not np.ma.getmaskarray(sample).all()
+    return values, has_data
+
+
 def main(args):
     # Read files
     gdf = gpd.read_file(args.input)
-    src = rio.open(args.input_raster, windowed=True)
+    if args.target not in gdf.columns:
+        raise ValueError(
+            f"No column '{args.target}' in {args.input}. "
+            f"Columns: {', '.join(gdf.columns)}"
+        )
     print(f"Sampling raster {args.input_raster} using points from {args.input}")
 
     # Sample points
-    coords = [(x, y) for x, y in zip(gdf.geometry.x, gdf.geometry.y)]
-    gdf["rvalue"] = [x for x in src.sample(coords)]
+    with rio.open(args.input_raster) as src:
+        values, has_data = sample_points(gdf, src)
 
     # Fix dataframe
-    bands = [f"band{i}" for i in range(len(gdf["rvalue"][0]))]
+    bands = [f"band{i}" for i in range(values.shape[1])]
 
     if args.band_names:
         with open(args.band_names) as f:
@@ -71,16 +98,25 @@ def main(args):
     else:
         target = args.target
 
-    gdf[bands] = gdf["rvalue"].values.tolist()
-    gdf[bands] = gdf[bands].astype(src.meta["dtype"])
-    gdf = gdf.drop(["rvalue"], axis=1)
+    gdf[bands] = values
+
+    # Drop points without data. The same rows go to both outputs
+    keep = has_data & gdf[[target] + bands].notna().all(axis=1).to_numpy()
+    if args.dropna is not None:
+        keep &= ~(values == args.dropna).all(axis=1)
+    if not keep.any():
+        raise ValueError(
+            "No points with data. Check that the points overlap the raster"
+        )
+    if not keep.all():
+        print(
+            f"Dropped {(~keep).sum()} of {len(keep)} points: "
+            "outside the raster, on nodata or with missing values"
+        )
+    gdf = gdf.loc[keep].reset_index(drop=True)
 
     # Create df for csv
     df = gdf[[target] + bands]
-
-    if args.dropna:
-        df = df.loc[~(df[bands] == 0).all(axis=1)]  # drop rows where all values zeros
-    df = df.dropna().reset_index().drop(["index"], axis=1)
 
     # Saving
     shp_stem = Path(args.input).stem
@@ -88,15 +124,12 @@ def main(args):
 
     out_folder = Path(args.out_folder)
     out_folder.mkdir(parents=True, exist_ok=True)
-    out_stem = Path(f"{raster_stem}__{shp_stem}__{args.target}")
+    out_stem = f"{raster_stem}__{shp_stem}__{args.target}"
     if args.out_prefix != "":
-        out_stem = Path(f"{args.out_prefix}__{out_stem}")
+        out_stem = f"{args.out_prefix}__{out_stem}"
 
-    if args.shp:
-        suffix = ".shp"
-    else:
-        suffix = ".geojson"
+    suffix = ".shp" if args.shp else ".geojson"
 
-    gdf.to_file(out_folder / out_stem.with_suffix(suffix))
-    df.to_csv(out_folder / out_stem.with_suffix(".csv"), index=False)
-    print(f"Saved outputs to {str(out_folder / out_stem.with_suffix('.csv'))}")
+    gdf.to_file(out_folder / f"{out_stem}{suffix}")
+    df.to_csv(out_folder / f"{out_stem}.csv", index=False)
+    print(f"Saved outputs to {out_folder / f'{out_stem}.csv'}")
