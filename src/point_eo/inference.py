@@ -116,7 +116,10 @@ def read_extent(extent, raster_crs) -> shapely.Geometry:
         raise ValueError("The extent has no CRS")
     if raster_crs is None:
         raise ValueError("The raster has no CRS, so the extent cannot be placed on it")
-    return extent.to_crs(raster_crs).geometry.union_all()
+    geometry = extent.to_crs(raster_crs).geometry.union_all()
+    if geometry.is_empty:
+        raise ValueError("The extent has no geometry")
+    return geometry
 
 
 def extent_window(geometry, transform, width: int, height: int) -> Window | None:

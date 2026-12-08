@@ -157,37 +157,60 @@ Classifying the entire raster is done with the `predict` command
 point-eo predict ^
     --model test_project\\analysis\\demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-13T10-51-44_model.pkl ^
     --input_raster data\\s2_2018_lataseno.tif ^
-    --cell_size 3000 ^
-    --cell_buffer 2 ^
     --out_folder test_project\\predictions
 ```
 
-If your raster is not rectangular, it is adviced to pass a geometry file to the `--extent` parameter. This way the only areas in the geometry are calculated, saving time.
+If you only need part of the raster, pass a geometry file to the `--extent` parameter. Only the pixels inside the geometry are classified, and the outputs are cropped to its bounds.
 
 ```cmd
 point-eo predict ^
     --model test_project\\analysis\\demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-13T10-51-44_model.pkl ^
     --input_raster data\\s2_2018_lataseno.tif ^
-    --cell_size 3000 ^
-    --cell_buffer 2 ^
     --out_folder test_project\\predictions_extent ^
     --extent data\\demo_extent.shp
 ```
 
-See `point-eo predict --help` for all parameters.
+## Outputs
 
-The output is saved as patches to the `--out_folder`. The virtual raster can be changed to a normal raster with GDAL. You have to change the `gdal_merge.py` path to the path on your system.
-```cmd
-python C:\\Users\\E1007914\\AppData\\Local\\miniconda3\\envs\\point-eo\\Scripts\\gdal_merge.py ^
--o test_project\\predictions\\demo.tif ^
--co "COMPRESS=LZW" ^
--co "BIGTIFF=YES" ^
--co "TILED=YES" ^
--ot "UInt16" ^
-test_project\\predictions\\s2_2018_lataseno__demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-02T14-57-21_model_C.vrt
+The outputs are Cloud Optimized GeoTIFFs in the grid and CRS of the input, named `<raster>__<model>` followed by:
+
+| File | Content |
+|------|---------|
+| `_C.tif` | Class probabilities, one band per class, named after the class |
+| `_S.tif` | The most probable class |
+| `_M.tif` | The probability of that class |
+| `_classes.csv` | Code, name and colour of every class in `_S.tif` |
+| `_S.qml` | QGIS style, loaded automatically with `_S.tif` |
+
+Choose some of the rasters with `--outputs`, for example `--outputs class,confidence`. The probability raster has as many bands as there are classes, so it is by far the largest.
+
+Probabilities and confidence are stored as integers from 0 to 254, with 255 as nodata. The files declare the scale (1/254), so tools that apply it show values from 0 to 1. With `--bit_depth 16` the range is 0 to 65534 and nodata is 65535.
+
+A pixel is nodata when all its bands are nodata. If the raster does not declare its nodata value, give it with `--nodata`.
+
+## Class codes
+
+A pixel of `_S.tif` holds a number. By default the classes are numbered from 1 in sorted order, so in the demo `1` is CLC class `23`. The names are stored in the file and in `_classes.csv`.
+
+To choose the numbers and colours yourself, and to keep them the same between models, give a comma separated file with `--class_table`. The `name` column holds the class labels of your training data. The `color` column is optional.
+
+```
+code,name,color
+23,23,#80ff00
+24,24,#00a600
 ```
 
-The prediction output is a raster with the (uncalibrated) class probabilities of the classifier. So if your dataset has N classes, the output raster has N channels. For example, the channel for CLC class 23 (broad-leaved forests) looks like this:
+Every class of the model must be in the table.
+
+## Large rasters
+
+The raster is processed in tiles, several at a time. `--workers` sets how many (default: the number of CPUs) and `--memory_mb` limits the memory they use together (default: 4096). The model itself needs memory in addition to this.
+
+If a run is interrupted, run the same command again: finished tiles are kept in a `_tiles` folder in `--out_folder` and are not computed again. `--overwrite` starts from the beginning and replaces existing outputs.
+
+See `point-eo predict --help` for all parameters.
+
+The probabilities are the (uncalibrated) class probabilities of the classifier. For example, the band for CLC class 23 (broad-leaved forests) looks like this:
 
 ![clc_23](../docs/images/05_classification_out.png)
 
@@ -196,23 +219,23 @@ and CLC class 32 (sparsely vegetated areas) looks like this:
 ![clc_32](../docs/images/05_32_sparsely_vegetated.png)
 
 ## Postprocessing
-Raster channels can be renamed from the class map that was created with the `analysis` -command:
-```cmd
-point-eo set_band_description ^
-    --input_raster test_project\\predictions\\demo.tif ^
-    --label_map test_project\\analysis\\demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-02T14-57-21_label_map.txt
-```
 
-Finally, we can calculate two single-channel rasters: the most probable class, and it's confidence with the command
+`predict` already writes the class and confidence rasters. To make them again from a probability raster, for example with another class table, use
 
 ```cmd
 point-eo postprocess_prediction ^
-    --input_raster test_project\\predictions\\demo.tif ^
-    --out_folder test_project\\predictions ^
-    --label_map test_project\\analysis\\demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-02T14-57-21_label_map.txt
+    --input_raster test_project\\predictions\\s2_2018_lataseno__demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-13T10-51-44_model_C.tif ^
+    --out_folder test_project\\postprocess ^
+    --class_table my_classes.csv
 ```
 
-The files are named `demo_S.tif` for the classification and `demo_M.tif` for the maximum confidence raster. The values in `demo_S.tif` are positions in the label map, starting from 0. Pixels without a prediction are nodata: 65535 in `demo_S.tif` and 0 in `demo_M.tif`.
+The class names are taken from the band names of the input. The bands can be renamed from a label map, one name per line, with
+
+```cmd
+point-eo set_band_description ^
+    --input_raster test_project\\predictions\\s2_2018_lataseno__demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-13T10-51-44_model_C.tif ^
+    --label_map test_project\\analysis\\demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-13T10-51-44_label_map.txt
+```
 
 Final classification with paletted values corresponding to the most probable class:
 

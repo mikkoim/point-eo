@@ -14,8 +14,8 @@ Old `.pkl` models do not need to keep loading. Say in the changelog that they mu
 ## Dependencies
 
 - `scipy` is not imported by the package. `xgboost` is not either, and can go with TPOT.
-- After [plan 03](03-prediction-pipeline.md), `dask` is not needed, and `rioxarray`/`xarray` can become optional.
-- `osgeo` is used only by `set_band_description`, and `gdalbuildvrt` only by `predict`. Replacing both with `rasterio` makes `pip install point-eo` work, since rasterio wheels bundle GDAL. Check this on a clean machine before changing the README.
+- Since [plan 03](03-prediction-pipeline.md), the package does not import `dask`, `rioxarray` or `xarray`. Remove `dask`; `rioxarray` and `xarray` are only used by the notebook. They are still listed.
+- No command needs `osgeo` or `gdalbuildvrt` (`osgeo` is optional, for the raster attribute table), so `pip install point-eo` should work, since rasterio wheels bundle GDAL. Check this on a clean machine before changing the README.
 - Give the remaining dependencies lower bounds in `[project]`. Check in CI that a pip install of the built wheel runs.
 - The version is written in both `pyproject.toml` and `__init__.py`. Keep one.
 
@@ -41,9 +41,9 @@ Remaining, with the rest of 0.2.0:
 
 Fix while the related code changes:
 
-- `docs/demo_notebook.ipynb` fails to load `data/demo_model.pkl` with the locked scikit-learn (checked 2026-12-08). The other cells run with a current model.
-- `docs/demo.md`: mixes `cmd` (`^`) and PowerShell (backtick) line breaks; the TPOT evaluation command has no code fence; the `gdal_merge.py` step contains a personal path; two sections are numbered 02.
-- `docs/docs_fin.md`: says `--cell_size` is in pixels (it is CRS units); documents a `--output` flag that is now `--out_prefix`; refers to `rf_analysis.py`; names the sampled table `.tif` instead of `.csv`; contains machine-specific `E:\` paths.
+- `data/demo_model.pkl` does not load with the locked scikit-learn, and nothing uses it any more (the notebook trains its own model). Delete it.
+- `docs/demo.md`: mixes `cmd` (`^`) and PowerShell (backtick) line breaks; the TPOT evaluation command has no code fence; two sections are numbered 02.
+- `docs/docs_fin.md`: documents a `--output` flag that is now `--out_prefix`; refers to `rf_analysis.py`; names the sampled table `.tif` instead of `.csv`; contains machine-specific `E:\` paths.
 - `changelog.md`, 0.1.dev: says `predict` builds the grid from the extent bounds, but that code is commented out (`predict.py:283-287`).
 - `README.md`: clones `sykefi/point-eo` while this work is on `mikkoim/point-eo`. Check which is canonical.
 

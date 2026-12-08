@@ -1,3 +1,34 @@
+## 0.2.0 (unreleased)
+
+`predict` has been rewritten. **Its command line and outputs differ from 0.1.x**, and so do the outputs of `postprocess_prediction`. Models do not need to be retrained.
+
+Command line:
+
+- Removed: `--cell_size`, `--cell_buffer`, `--crs`, `--start_index` and `--calculate_empty`. The raster is processed in tiles whose size (`--tile_size`, in pixels) is chosen automatically, the CRS comes from the input, and an interrupted run continues when the same command is run again.
+- New: `--outputs`, `--class_table`, `--workers`, `--memory_mb`, `--tile_size`, `--nodata`, `--assign_crs`, `--overwrite`, `--keep_tiles`.
+- `--bit_depth` is 8 or 16.
+- `postprocess_prediction` no longer has `--crs`. `--label_map` is optional, and `--class_table` and `--overwrite` are new.
+
+Outputs:
+
+- One Cloud Optimized GeoTIFF per output, instead of a folder of tiles and a `.vrt`. The `gdal_merge.py` step is gone.
+- `predict` writes the class (`_S.tif`) and confidence (`_M.tif`) rasters directly.
+- Probabilities are `uint8` 0-254 with nodata 255 and a band scale of 1/254 (before: `uint16` 0-255 without nodata). Confidence is stored the same way.
+- `_S.tif` holds class codes numbered from 1, or the codes of `--class_table`, with nodata 255 (before: positions in the label map starting from 0, nodata 65535). The names are stored in the file, in `_classes.csv` and in a QGIS style, which replaces `_cmap.txt`. A raster attribute table is added when the GDAL Python bindings are installed.
+- `postprocess_prediction` does not accept probability rasters made with 0.1.x. Run `predict` again.
+
+Fixes:
+
+- The first pixel column is predicted, nodata pixels are not classified, and the output keeps the CRS and grid of the input.
+- With `--extent`, only pixels inside the geometry are classified, instead of every cell that touches it.
+- Probabilities are rounded instead of truncated.
+
+Other changes:
+
+- Python functions `point_eo.inference.predict_array` and `predict_raster`, replacing `create_cell_grid`, `calculate` and `merge_folder`.
+- `analysis` and `feature_selection` treat all class labels as strings. Numbers are therefore sorted as text (`1, 10, 2`) in reports and in the label map. A missing target value is an error.
+- No command requires the GDAL Python bindings.
+
 ## 0.1.1
 
 Fixes for commands that gave wrong or missing results without an error. Some outputs differ from 0.1.0. Models do not need to be retrained.

@@ -2,6 +2,32 @@
 
 Rewrite `predict` and fold post-processing into it. Fixes B9–B14, B16 and B19 from [plan 02](02-correctness-bugs.md). Depends on the tests in [plan 01](01-tests-and-tooling.md).
 
+## Status: done (2026-12-08)
+
+All steps are implemented in `point_eo/inference.py` and `point_eo/postprocess.py`. The rest of this file is the plan as written. Where the result differs:
+
+- Each worker thread reads, classifies and writes its own tile, so there is no single writer thread. Joining the tiles is serial.
+- With `--extent`, the output is cropped to the bounds of the geometry, on the pixel grid of the input.
+- The memory budget is `--memory_mb`. With one worker (or one tile) the model keeps its own `n_jobs`.
+- The QGIS style is always written. `_cmap.txt` is gone.
+- `postprocess_prediction` rejects 0.1.0 probability rasters.
+
+Measured with `benchmarks/benchmark_predict.py` (100-tree random forest, 11 classes, 16 cores, local disk), the whole run with all three outputs, 512-pixel tiles:
+
+| Input | 4 workers | 16 workers | Peak memory, 16 workers |
+|-------|-----------|------------|-------------------------|
+| Demo, 2222×1812 | 6.7 s | 4.2 s | 1.7 GB |
+| 4×4 demo, 8888×7248, tiled | 98 s | 58 s | 3.2 GB |
+| 4×4 demo, 1-row strips | 106 s | 57 s | 3.8 GB |
+
+Striped inputs are not slower at this width.
+
+Not checked:
+
+- A national-scale input, or network storage.
+- Whether QGIS shows the class names from the attribute table or the `.qml`.
+- A pip install on a machine without conda.
+
 ## Why rewrite instead of patch
 
 The current design builds vector polygons in map coordinates, buffers them, clips the raster with them (twice per cell), writes one file per cell and calls an external program to mosaic. A pixel classifier needs none of that:

@@ -162,6 +162,13 @@ def test_extent_outside_raster(tmp_path, model, raster_path):
     assert not (tmp_path / "out").exists()
 
 
+def test_empty_extent(tmp_path, model, raster_path):
+    extent = gpd.GeoDataFrame(geometry=[], crs=CRS)
+
+    with pytest.raises(ValueError, match="no geometry"):
+        predict_raster(model, raster_path, tmp_path / "out", extent=extent)
+
+
 def test_assign_crs(tmp_path, model, raster_data, raster_path):
     raster = write_raster(tmp_path / "no_crs.tif", raster_data, crs=None)
 

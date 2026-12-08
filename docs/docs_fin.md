@@ -113,38 +113,33 @@ Tulkinta suoritetaan `predict`-komennolla ja siihen tarvitaan malli, joka on tal
 
 point-eo predict ^
     --model models\\demo_rf\\demo_rf__s2_2018_lataseno__points_clc__corine__2023-06-06T15-16-10_model.pkl ^
-    --input_raster data\\pointEO_testdata\\s2_2018_lataseno.tif ^
-    --cell_size 1000 ^
-    --cell_buffer 1 ^
-    --extent data\\pointEO_testdata\\testarea_lataseno\\testarea_lataseno.shp ^
+    --input_raster data\\s2_2018_lataseno.tif ^
+    --extent data\\demo_extent.shp ^
     --out_folder predictions\\demo_tulkinta
 
+Tulokset ovat Cloud Optimized GeoTIFF -rastereita, joiden koordinaatisto ja ruudukko ovat samat kuin syöterasterissa:
 
---cell_size -parametri kertoo kuinka suuria alueita käsitellään kerrallaan muistissa (cell_size X cell_size pikseliä). 
-Jos muisti ei riitä, pienennä tätä arvoa. Kannattaa käytää suurinta mahdollista arvoa joka muistiin mahtuu. 
---cell_buffer -parametri määrittää kuinka paljon kutakin ruutua bufferoidaan. Varmuuden vuoksi 1, mutta pitäisi toimia myös 0:lla [mikkoi 14.9.23: Oli ennen nimellä 'block_buffer']
+- `_C.tif`: luokkien todennäköisyydet, yksi kanava luokkaa kohti
+- `_S.tif`: todennäköisin luokka numerokoodina
+- `_M.tif`: todennäköisimmän luokan todennäköisyys
+- `_classes.csv`: luokkien koodit, nimet ja värit
+- `_S.qml`: QGIS-tyylitiedosto, joka latautuu automaattisesti `_S.tif`-rasterin mukana
 
+Todennäköisyydet tallennetaan kokonaislukuina 0–254 (kerroin 1/254), ja 255 on nodata. Pikseli on nodata, kun sen kaikki kanavat ovat nodataa.
+Koodit numeroidaan ykkösestä luokkien järjestyksessä. Omat koodit ja värit annetaan `--class_table`-tiedostolla (sarakkeet `code,name,color`, pilkulla erotettuina).
 
-Virtuaalirasteri voidaan muuttaa normaaliksi rasteriksi GDALin avulla:
-Etsi gdal_merge.py: where gdal_merge.py
+Hyödyllisiä parametreja:
 
-python E:\\anaconda\\anaconda3\\envs\\point-eo\\Scripts\\gdal_merge.py ^
--o predictions\\demo_tulkinta\\demo_C.tif ^
--co "COMPRESS=LZW" ^
--co "BIGTIFF=YES" ^
--co "TILED=YES" ^
--ot "UInt16" ^
-predictions\\demo_tulkinta\\s2_2018_lataseno__demo_rf__s2_2018_lataseno__points_clc__corine__2023-06-06T15-16-10_model_C.vrt
+- `--outputs class,confidence`: kirjoittaa vain osan rastereista
+- `--workers`: kuinka monta ruutua käsitellään yhtä aikaa (oletus: prosessorien määrä)
+- `--memory_mb`: ruutujen yhteensä käyttämä muisti (oletus 4096). Jos muisti ei riitä, pienennä tätä arvoa
+- `--overwrite`: aloittaa alusta ja korvaa aiemmat tulokset
 
+Jos ajo keskeytyy, aja sama komento uudelleen: valmiita ruutuja ei lasketa uudestaan.
 
-Rasterin kanavat voidaan nimetä uudelleen tiedostosta, joka on luotu `analysis`-skriptillä
-point-eo set_band_description ^
-    --input_raster predictions\\demo_tulkinta\\demo_C.tif ^
-    --label_map models\\demo_rf\\demo_rf__s2_2018_lataseno__points_clc__corine__2023-06-06T13-34-57_label_map.txt
+Luokka- ja varmuusrasterit voidaan tehdä uudelleen todennäköisyysrasterista:
 
-
-Lopuksi voidaan luoda rasteri jossa vain todennäköisin luokka, sekä maksimitodennäköisyyden arvo
 point-eo postprocess_prediction ^
-    --input_raster predictions\\demo_tulkinta\\demo_C.tif ^
-    --out_folder predictions\\demo_tulkinta ^
-    --label_map models\\demo_rf\\demo_rf__s2_2018_lataseno__points_clc__corine__2023-06-06T13-34-57_label_map.txt
+    --input_raster predictions\\demo_tulkinta\\s2_2018_lataseno__demo_rf__s2_2018_lataseno__points_clc__corine__2023-06-06T15-16-10_model_C.tif ^
+    --out_folder predictions\\demo_jalkikasittely ^
+    --class_table luokat.csv

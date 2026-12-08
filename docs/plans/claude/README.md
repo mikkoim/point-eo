@@ -5,7 +5,8 @@ Analysis of the `dev` branch at `e957f20`, 2026-12-08.
 ## Status
 
 - **0.1.1 (2026-12-08):** plan 01 steps 1–3 and the *now* items of plan 02, plus B16. CI passes on Linux and Windows.
-- **Next:** plan 03. The four `xfail` tests in `tests/test_predict.py` are its acceptance tests.
+- **0.2.0 (unreleased, 2026-12-08):** plan 03, the `predict` rewrite, on `dev`. Not yet pushed, so CI has not run it on Windows.
+- **Next:** plan 04, one command at a time, together with the related items of plan 05.
 
 ## Summary
 
@@ -54,6 +55,9 @@ Steps 3–5 change outputs or flags and belong in a 0.2.0 release with a migrati
 - Old `.pkl` models do not need to keep loading.
 - All class labels are treated as strings, including numbers. The class raster stores numbered codes and carries the names ([class codes](03-prediction-pipeline.md#class-codes)).
 - Nothing reads the current `_S.tif` indices or `uint16` probabilities. Output formats may change, with a warning that they differ from 0.1.0.
+- `predict --cell_size`, `--cell_buffer`, `--crs`, `--start_index` and `--calculate_empty` are removed, without deprecated aliases.
+- The raster attribute table is written when the GDAL Python bindings are installed; they are not required.
+- `predict` writes probabilities, classes and confidence by default.
 
 ### Open
 

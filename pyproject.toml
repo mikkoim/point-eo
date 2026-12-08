@@ -6,9 +6,10 @@ readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.10,<3.13"
-# GDAL (the `osgeo` bindings and the `gdalbuildvrt` program) is also required.
-# It is not listed here because it cannot be installed reliably from PyPI;
-# pixi installs it from conda-forge, see [tool.pixi.dependencies].
+# The GDAL Python bindings (`osgeo`) are optional: with them, class rasters get a
+# raster attribute table. They are not listed here because they cannot be
+# installed reliably from PyPI; pixi installs them from conda-forge, see
+# [tool.pixi.dependencies].
 dependencies = [
     "dask",
     "geopandas",

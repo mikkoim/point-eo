@@ -1,10 +1,10 @@
 # 02. Correctness bugs
 
-File references are relative to `src/point_eo/scripts/`.
+File references are relative to `src/point_eo/scripts/`, in the code at the time of the analysis.
 
 **Severity:** S1 = wrong or missing results without an error. S2 = crash or feature that does not work. S3 = minor.
 
-**When:** *fixed 0.1.1* = done. *now* = small fix in the current code. *03*, *04* or *05* = fixed by that plan; do not patch separately unless a release is needed sooner.
+**When:** *fixed 0.1.1* and *fixed 0.2.0* = done. *now* = small fix in the current code. *03*, *04* or *05* = fixed by that plan; do not patch separately unless a release is needed sooner.
 
 ## `sample_raster`
 
@@ -23,12 +23,12 @@ File references are relative to `src/point_eo/scripts/`.
 |----|-----|-----|----------|-----|------|
 | B7 | S1 | `ValueError` is caught per cell and only printed at `--verbose 2` (`predict.py:156`, also `check_cell` `:97`). A model/raster mismatch looks like success | Reproduced: 8 bands into a 9-band model, exit 0, no tiles | Check band count against `model.n_features_in_` before starting; delete the `except ValueError` | fixed 0.1.1 |
 | B8 | S2 | The `gdalbuildvrt` exit status is ignored (`:174`) | Reproduced with B7: usage text printed, exit 0 | `check=True`; fail if there are no tiles | fixed 0.1.1 |
-| B9 | S1 | The first pixel column is never predicted. The grid is built from pixel *centres* and cells extend left of `x0` (`:60-80`) | Reproduced: 2222 columns in, 2221 out; 1579 valid pixels lost | Window-based tiling | 03 |
-| B10 | S1 | Nodata pixels inside a non-empty cell are classified. Which pixels depends on `--cell_size` | Reproduced: 214 856 of 215 089 nodata pixels got probabilities at 3000, 84 856 at 1000 | Per-pixel valid mask | 03 |
-| B11 | S1 | `--crs` defaults to `EPSG:3067` and overrides the raster's CRS (`:248`, `:290`, `:355`). For a raster in another zone the output is georeferenced wrongly | Reproduced with the previous demo raster: `EPSG:25835` in, `EPSG:3067` out | Take the CRS from the input | 03 |
-| B12 | S2 | `--start_index` can never be used: `main` exits if the patch folder exists (`:261`). The error message at `:137` tells users to use it. The `empty_index.npy` cache (`:316`) is unreachable for the same reason | Reproduced | Resume by skipping finished tiles | 03 |
-| B13 | S1 | Output has no nodata value, so "no prediction" and "probability 0" are the same | Reproduced (`nodata None`) | Reserve a nodata value | 03 |
-| B14 | S3 | Probabilities are truncated, not rounded (`:143`); per-pixel sums are typically 251–253 instead of 255. `--bit_depth` above 16 overflows silently | Reproduced (sums); by reading (overflow) | `np.rint`; validate the range | 03 |
+| B9 | S1 | The first pixel column is never predicted. The grid is built from pixel *centres* and cells extend left of `x0` (`:60-80`) | Reproduced: 2222 columns in, 2221 out; 1579 valid pixels lost | Window-based tiling | fixed 0.2.0 |
+| B10 | S1 | Nodata pixels inside a non-empty cell are classified. Which pixels depends on `--cell_size` | Reproduced: 214 856 of 215 089 nodata pixels got probabilities at 3000, 84 856 at 1000 | Per-pixel valid mask | fixed 0.2.0 |
+| B11 | S1 | `--crs` defaults to `EPSG:3067` and overrides the raster's CRS (`:248`, `:290`, `:355`). For a raster in another zone the output is georeferenced wrongly | Reproduced with the previous demo raster: `EPSG:25835` in, `EPSG:3067` out | Take the CRS from the input | fixed 0.2.0 |
+| B12 | S2 | `--start_index` can never be used: `main` exits if the patch folder exists (`:261`). The error message at `:137` tells users to use it. The `empty_index.npy` cache (`:316`) is unreachable for the same reason | Reproduced | Resume by skipping finished tiles | fixed 0.2.0 |
+| B13 | S1 | Output has no nodata value, so "no prediction" and "probability 0" are the same | Reproduced (`nodata None`) | Reserve a nodata value | fixed 0.2.0 |
+| B14 | S3 | Probabilities are truncated, not rounded (`:143`); per-pixel sums are typically 251–253 instead of 255. `--bit_depth` above 16 overflows silently | Reproduced (sums); by reading (overflow) | `np.rint`; validate the range | fixed 0.2.0 |
 | B15 | S2 | `--extent` is not reprojected | Reproduced: an `EPSG:4326` extent raises "Zero cells to be calculated" | `extent.to_crs(raster_crs)` | fixed 0.1.1 |
 
 ## Post-processing
@@ -38,7 +38,7 @@ File references are relative to `src/point_eo/scripts/`.
 | B16 | S1 | `argmax` gives index 0 where there is no prediction (`postprocess_prediction.py:35`) | Reproduced: all 130 000 empty pixels in one mosaic became class 0 | Mask with nodata | fixed 0.1.1 |
 | B17 | S1 | Band descriptions keep the trailing newline (`set_band_description.py:36`) | Reproduced: `('23\n', '24\n', ...)` | `f.read().splitlines()` | fixed 0.1.1 |
 | B18 | S2 | No check that the label count equals the band count | Reproduced: 2 labels accepted for 11 bands | Raise on mismatch; make both arguments `required` | fixed 0.1.1 |
-| B19 | S3 | `--crs` has no effect when the input already has a CRS (`:38`) | Reproduced | Remove the flag | 03 |
+| B19 | S3 | `--crs` has no effect when the input already has a CRS (`:38`) | Reproduced | Remove the flag | fixed 0.2.0 |
 | B20 | S3 | `tab20` gives at most 20 colours; further classes share one (`:49`) | Reproduced with 25 classes | Combine `tab20`, `tab20b` and `tab20c`, or accept a user colour table | fixed 0.1.1 |
 
 ## Training commands
@@ -64,4 +64,4 @@ File references are relative to `src/point_eo/scripts/`.
 |----|-----|-----|----------|-----|------|
 | B33 | S3 | `point-eo` without a command prints nothing and exits 0 | Reproduced | `required=True` on the subparsers | fixed 0.1.1 |
 | B34 | S3 | `if __name__ == "__main__": main()` in four modules calls `main` without its argument | By reading | Delete | fixed 0.1.1 |
-| B35 | S2 | `cli.py` imports every command, including `osgeo`. A pip install without GDAL cannot run any command | By reading | Lazy imports | 04 |
+| B35 | S2 | `cli.py` imports every command, including `osgeo`. A pip install without GDAL cannot run any command | By reading | No command imports `osgeo` any more. A pip install has not been tested; lazy imports remain in plan 04 | fixed 0.2.0 |
