@@ -1,10 +1,13 @@
 """The library functions behind `predict`"""
 
+from functools import partial
+
 import geopandas as gpd
 import numpy as np
 import pytest
 import rasterio as rio
 import shapely
+from sklearn.base import clone
 
 from conftest import BANDS, CLASSES, CRS, HEIGHT, TRANSFORM, WIDTH, write_raster
 from point_eo import inference
@@ -186,7 +189,7 @@ def test_interrupted_run_resumes(tmp_path, monkeypatch, model, raster_path):
     with monkeypatch.context() as patch:
         interrupt_after(patch, 4)
         with pytest.raises(Interrupted):
-            predict_raster(**run, tile_size=16)
+            predict_raster(**run, tile_size=16, workers=1)
     assert not (tmp_path / "out" / "synth_C.tif").exists()
 
     calls = interrupt_after(monkeypatch, 1000)
@@ -231,3 +234,40 @@ def test_overwrite_keeps_folders_it_did_not_make(tmp_path, model, raster_path):
         predict_raster(model, raster_path, tmp_path, overwrite=True)
 
     assert precious.exists()
+
+
+def test_workers_do_not_change_the_result(tmp_path, model, raster_path):
+    serial, threaded = (
+        predict_raster(model, raster_path, tmp_path / str(n), tile_size=16, workers=n)
+        for n in (1, 8)
+    )
+
+    np.testing.assert_array_equal(
+        read_proba(serial.outputs["proba"])[0], read_proba(threaded.outputs["proba"])[0]
+    )
+
+
+def test_model_n_jobs_is_restored(tmp_path, monkeypatch, model, raster_path):
+    model = clone(model).set_params(n_jobs=4)
+    model.fit(np.eye(len(CLASSES), BANDS), CLASSES)
+    seen = []
+
+    def spy(*args):
+        seen.append(args[0].n_jobs)
+        return predict_array(*args)
+
+    monkeypatch.setattr(inference, "predict_array", spy)
+    predict_raster(model, raster_path, tmp_path, workers=2)
+
+    assert set(seen) == {1}
+    assert model.n_jobs == 4
+
+
+def test_memory_budget_limits_tiles_and_workers():
+    plan = partial(inference.plan_tiles, 9, 2, 11, tile_size=None, workers=16)
+
+    assert plan(memory_mb=16_000) == (512, 16)
+    assert plan(memory_mb=800) == (256, 16)
+    tile_size, workers = plan(memory_mb=100)
+    assert tile_size == 256 and workers == 4
+    assert plan(memory_mb=1) == (256, 1)

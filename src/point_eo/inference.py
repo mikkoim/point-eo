@@ -10,6 +10,9 @@ import logging
 import os
 import pickle
 import shutil
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,6 +21,7 @@ import numpy as np
 import rasterio as rio
 import rasterio.shutil
 import shapely
+from joblib import cpu_count
 from rasterio.features import geometry_mask
 from rasterio.windows import Window
 from rasterio.windows import transform as window_transform
@@ -190,11 +194,20 @@ def write_atomically(path: Path, data: np.ndarray, product: Product, grid: dict)
 
 
 def merge_tiles(
-    tiles_dir: Path, windows: list[Window], product: Product, grid: dict, out_path: Path
+    tiles_dir: Path,
+    windows: list[Window],
+    product: Product,
+    grid: dict,
+    out_path: Path,
+    threads: int = 1,
 ) -> None:
     """Joins the tiles into a Cloud Optimized GeoTIFF. Missing tiles are nodata"""
     mosaic = tiles_dir / "mosaic.tmp"
-    with rio.open(mosaic, "w", sparse_ok=True, **product.profile(grid)) as dst:
+    # Temporary, so the fastest compression
+    profile = dict(
+        product.profile(grid), sparse_ok=True, zlevel=1, num_threads=threads
+    )
+    with rio.open(mosaic, "w", **profile) as dst:
         product.describe(dst)
         for window in windows:
             path = tile_path(tiles_dir, product, window)
@@ -210,6 +223,7 @@ def merge_tiles(
         compress="deflate",
         bigtiff="if_safer",
         overview_resampling=product.resampling,
+        num_threads=threads,
     )
     os.replace(temporary, out_path)
     mosaic.unlink()
@@ -264,6 +278,66 @@ def prepare_tiles_dir(
     (tiles_dir / "manifest.json").write_text(json.dumps(manifest, indent=2))
 
 
+def plan_tiles(
+    bands: int,
+    itemsize: int,
+    classes: int,
+    *,
+    tile_size: int | None,
+    workers: int,
+    memory_mb: int,
+) -> tuple[int, int]:
+    """Tile size and number of workers that fit in the memory budget.
+
+    Every worker holds one tile: the input, a float32 copy of it in the model,
+    and the float64 probabilities and their intermediates.
+    """
+    bytes_per_pixel = bands * (itemsize + 4) + classes * 24 + 16
+    budget = memory_mb * 1024**2
+    if tile_size is None:
+        side = int((budget / workers / bytes_per_pixel) ** 0.5)
+        tile_size = min(max(side // 256 * 256, 256), 512)
+    fits = max(1, budget // (tile_size**2 * bytes_per_pixel))
+    return tile_size, min(workers, fits)
+
+
+@contextmanager
+def single_threaded(model):
+    """Sets the n_jobs of the model to 1, so that it does not nest in the workers"""
+    params = model.get_params() if hasattr(model, "get_params") else {}
+    changed = {
+        key: value
+        for key, value in params.items()
+        if key.split("__")[-1] == "n_jobs" and value not in (None, 1)
+    }
+    if changed:
+        model.set_params(**dict.fromkeys(changed, 1))
+    try:
+        yield
+    finally:
+        if changed:
+            model.set_params(**changed)
+
+
+@contextmanager
+def per_thread_dataset(path):
+    """Function that returns a dataset of its own to each thread that calls it"""
+    local = threading.local()
+    opened = []
+
+    def dataset():
+        if not hasattr(local, "src"):
+            local.src = rio.open(path)
+            opened.append(local.src)
+        return local.src
+
+    try:
+        yield dataset
+    finally:
+        for src in opened:
+            src.close()
+
+
 def predict_raster(
     model,
     input_path: str | Path,
@@ -271,6 +345,8 @@ def predict_raster(
     *,
     extent=None,
     tile_size: int | None = None,
+    workers: int | None = None,
+    memory_mb: int = 4096,
     bit_depth: int = 8,
     nodata: float | None = None,
     assign_crs=None,
@@ -290,7 +366,11 @@ def predict_raster(
         output_dir: folder for the outputs and, during the run, the tiles
         extent: path or GeoDataFrame, only pixels with their centre inside are
             classified and the output is cropped to its bounds
-        tile_size: side of the tiles in pixels, 512 if not given
+        tile_size: side of the tiles in pixels, chosen from workers and memory_mb
+            if not given
+        workers: tiles classified at the same time, default the number of CPUs
+        memory_mb: approximate memory for the tiles being classified, not
+            counting the model and the GDAL cache. Limits the number of workers
         bit_depth: 8 or 16 bit probabilities
         nodata: value that marks nodata, instead of the mask of the raster
         assign_crs: CRS of the output, only for rasters without one
@@ -303,8 +383,16 @@ def predict_raster(
     probability raster has one band per class, in the order of `model.classes_`
     and named after it, scaled to 0..1 by the band scale.
     """
-    if tile_size is not None and tile_size < 1:
-        raise ValueError(f"tile_size must be positive, not {tile_size}")
+    if workers is None:
+        workers = cpu_count()
+    threads = workers  # for compressing the outputs, not limited by memory
+    for option, value in [
+        ("tile_size", tile_size),
+        ("workers", workers),
+        ("memory_mb", memory_mb),
+    ]:
+        if value is not None and value < 1:
+            raise ValueError(f"{option} must be positive, not {value}")
     if name is None:
         name = Path(input_path).stem
         if isinstance(model, (str, Path)):
@@ -350,9 +438,18 @@ def predict_raster(
             height=crop.height,
         )
 
-        if tile_size is None:
-            previous = None if overwrite else read_manifest(tiles_dir)
-            tile_size = previous["tile_size"] if previous else 512
+        if tile_size is None and not overwrite:
+            previous = read_manifest(tiles_dir)
+            tile_size = previous["tile_size"] if previous else None
+        tile_size, workers = plan_tiles(
+            src.count,
+            np.dtype(src.dtypes[0]).itemsize,
+            len(classes),
+            tile_size=tile_size,
+            workers=workers,
+            memory_mb=memory_mb,
+        )
+        logger.info("Tiles of %d pixels, %d workers", tile_size, workers)
 
         # Windows of the output. Those outside the extent are never read
         windows = tile_windows(crop.width, crop.height, tile_size)
@@ -383,24 +480,22 @@ def predict_raster(
         }
         prepare_tiles_dir(tiles_dir, manifest, list(out_paths.values()), overwrite)
 
-        todo = [
-            w
-            for w in windows
-            if not all(tile_path(tiles_dir, p, w).exists() for p in products.values())
-        ]
-        for window in tqdm(
-            todo,
-            total=len(windows),
-            initial=len(windows) - len(todo),
-            disable=not progress,
-        ):
+    todo = [
+        w
+        for w in windows
+        if not all(tile_path(tiles_dir, p, w).exists() for p in products.values())
+    ]
+
+    with per_thread_dataset(input_path) as dataset:
+
+        def classify(window: Window) -> None:
             source = Window(
                 crop.col_off + window.col_off,
                 crop.row_off + window.row_off,
                 window.width,
                 window.height,
             )
-            data, valid = read_window(src, source, nodata)
+            data, valid = read_window(dataset(), source, nodata)
             transform = window_transform(window, grid["transform"])
             if geometry is not None:
                 valid &= geometry_mask(
@@ -410,7 +505,7 @@ def predict_raster(
                     invert=True,
                 )
             if not valid.any():
-                continue
+                return
             proba = predict_array(model, data, valid)
             arrays = {"proba": quantize(proba, bit_depth)}
             tile_grid = dict(
@@ -420,13 +515,24 @@ def predict_raster(
                 path = tile_path(tiles_dir, product, window)
                 write_atomically(path, arrays[key], product, tile_grid)
 
+        # `map` cancels the remaining tiles if one of them fails
+        n_jobs = single_threaded(model) if workers > 1 else nullcontext()
+        with n_jobs, ThreadPoolExecutor(workers) as pool:
+            for _ in tqdm(
+                pool.map(classify, todo),
+                total=len(windows),
+                initial=len(windows) - len(todo),
+                disable=not progress,
+            ):
+                pass
+
     first = next(iter(products.values()))
     if not any(tile_path(tiles_dir, first, w).exists() for w in windows):
         remove_tiles(tiles_dir)
         raise RuntimeError(f"No valid pixels in {input_path} within the area to classify")
 
     for key, product in products.items():
-        merge_tiles(tiles_dir, windows, product, grid, out_paths[key])
+        merge_tiles(tiles_dir, windows, product, grid, out_paths[key], threads)
 
     if not keep_tiles:
         remove_tiles(tiles_dir)
