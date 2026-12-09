@@ -71,7 +71,16 @@ point-eo analysis ^
     --remove_classes_smaller_than 6
 ```
 
-The table is read as written by `sample_raster`: comma separated, with a decimal point, the target in the first column and the features after it. For other tables, set `--separator` and `--decimal`, for example `--separator ";" --decimal ","`.
+The table is read as written by `sample_raster`: comma separated, with a decimal point, the target in the first column and the features after it. For other tables, set `--separator` and `--decimal`, for example `--separator ";" --decimal ","`. If the target is not the first column, or only some columns are features, name them with `--target class` and `--features band0,band1,band2` (the features in the band order of the raster).
+
+### Cross-validation by location
+
+By default the folds are random. When training points are close to each other (several points per field plot, or dense campaigns), neighbours land in both the training and the test fold, and the accuracy is too good. Then split the data by location:
+
+- `--cv spatial_blocks --block_size 5000` puts the points of each 5000 m square (the unit of the coordinates) in the same fold. The table needs the coordinate columns `x` and `y` (change the names with `--x_column` and `--y_column`). Make them with `sample_raster --coords`, which adds the coordinates of the points in the CRS of the raster.
+- `--cv group --group_column plot` keeps all the rows with the same value in the column `plot` in the same fold.
+
+The columns used for the split are not features, so they are not in the model. Without `--cv` the columns `x` and `y` would be features, and `analysis` warns about it. `feature_selection` has the same options. On the demo data the difference is small, because the points are about 300 m apart; it matters with clustered points.
 
 Each run gets its own folder, `<out_folder>\<out_prefix>__<table>__<time>`:
 

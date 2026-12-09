@@ -34,6 +34,12 @@ def add_args(subparser):
         "the raster or on its nodata value are always dropped",
     )
     parser.add_argument(
+        "--coords",
+        action="store_true",
+        help="Add the columns x and y (coordinates in the CRS of the raster) to "
+        "the CSV, for analysis --cv spatial_blocks. They are not features",
+    )
+    parser.add_argument(
         "--out_prefix", default="", help="Start of the names of the outputs"
     )
     parser.add_argument(
@@ -64,6 +70,7 @@ def main(args):
             rename_target=args.rename_target,
             band_names=band_names,
             dropna=args.dropna,
+            coords=args.coords,
         )
     if sampled.target != args.target:
         print(f"Renamed the target column to {sampled.target}")

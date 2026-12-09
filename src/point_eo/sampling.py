@@ -18,11 +18,16 @@ class SampledPoints:
     target: str  # name of the target column, after renaming
     bands: list[str]  # names of the band columns, in raster band order
     dropped: int  # number of points that were removed
+    coords: pd.DataFrame | None = None  # x and y in the raster CRS, if asked for
 
     @property
     def table(self) -> pd.DataFrame:
-        """The training table: the target first, then the bands"""
-        return pd.DataFrame(self.points[[self.target] + self.bands])
+        """The training table: the target first, then the bands, then x and y if
+        the coordinates were asked for"""
+        table = pd.DataFrame(self.points[[self.target] + self.bands])
+        if self.coords is not None:
+            table = pd.concat([table, self.coords], axis=1)
+        return table
 
 
 def read_band_names(path: str | Path) -> list[str]:
@@ -60,6 +65,7 @@ def sample_raster(
     rename_target: str | None = None,
     band_names: list[str] | None = None,
     dropna: float | None = None,
+    coords: bool = False,
 ) -> SampledPoints:
     """Samples a raster at points and keeps the points that have data.
 
@@ -67,7 +73,9 @@ def sample_raster(
     on nodata (all bands) or with a missing target are dropped, and so are
     points where all bands equal `dropna`. The bands are named band0, band1, ...
     unless band_names is given. If a band has the same name as the target,
-    rename_target is required.
+    rename_target is required. With coords the table also gets the columns x and
+    y, the coordinates of the points in the CRS of the raster. They are not
+    features: they let `analysis` split the data by location.
     """
     gdf = gpd.read_file(points) if not isinstance(points, gpd.GeoDataFrame) else points
     if target not in gdf.columns:
@@ -77,6 +85,7 @@ def sample_raster(
     logger.info("Sampling raster %s", raster)
     with rio.open(raster) as src:
         values, has_data = sample_points(gdf, src)
+        xy = gdf.geometry.to_crs(src.crs) if coords else None
 
     bands = [f"band{i}" for i in range(values.shape[1])]
     if band_names is not None:
@@ -96,6 +105,10 @@ def sample_raster(
         gdf = gdf.rename({target: rename_target}, axis=1)
         target = rename_target
 
+    if coords and {"x", "y"} & set(bands + [target]):
+        raise ValueError(
+            "coords adds the columns x and y, but a band or the target is named x or y"
+        )
     gdf[bands] = values
 
     # The same rows go to both outputs
@@ -119,4 +132,9 @@ def sample_raster(
         target=target,
         bands=bands,
         dropped=dropped,
+        coords=(
+            pd.DataFrame({"x": xy.x, "y": xy.y}).loc[keep].reset_index(drop=True)
+            if coords
+            else None
+        ),
     )

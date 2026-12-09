@@ -9,7 +9,9 @@ from datetime import datetime
 from pathlib import Path
 
 from point_eo.cli.common import (
+    add_cv_args,
     add_table_args,
+    cv_groups,
     load_table,
     log_handlers,
     positive_int,
@@ -40,6 +42,7 @@ def add_args(subparser):
     )
     parser.set_defaults(func=main)
     add_table_args(parser)
+    add_cv_args(parser)
     parser.add_argument(
         "--n_splits",
         type=positive_int,
@@ -153,6 +156,7 @@ def run(args, run_dir: Path, timestamp: str):
         n_splits=args.n_splits,
         random_state=args.random_seed,
         importance_repeats=0 if args.no_permutation_importance else 10,
+        groups=cv_groups(args, table),
     )
     metrics = evaluation.evaluate(cv)
 

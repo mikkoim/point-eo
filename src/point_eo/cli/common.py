@@ -42,13 +42,99 @@ def positive_int(value: str) -> int:
     return number
 
 
+def name_list(value: str) -> list[str]:
+    names = [name.strip() for name in value.split(",") if name.strip()]
+    if not names:
+        raise argparse.ArgumentTypeError("must be a comma-separated list of names")
+    return names
+
+
+def add_cv_args(parser):
+    """Arguments that choose how cross-validation splits the data"""
+    parser.add_argument(
+        "--cv",
+        choices=["random", "spatial_blocks", "group"],
+        default="random",
+        help="How the data is split into folds. random: stratified random "
+        "folds. spatial_blocks: square blocks of --block_size, each in one "
+        "fold, from the columns --x_column and --y_column. group: all rows "
+        "with the same value in --group_column in one fold. Use the last two "
+        "when neighbouring points are alike, as random folds then overestimate "
+        "the accuracy. Default random",
+    )
+    parser.add_argument(
+        "--block_size",
+        type=float,
+        help="Side of a block in the units of the coordinates, for "
+        "--cv spatial_blocks",
+    )
+    parser.add_argument(
+        "--x_column",
+        default="x",
+        help="Column with the x coordinates, for --cv spatial_blocks. "
+        "sample_raster --coords writes x and y. Default x",
+    )
+    parser.add_argument(
+        "--y_column",
+        default="y",
+        help="Column with the y coordinates, for --cv spatial_blocks. Default y",
+    )
+    parser.add_argument(
+        "--group_column", help="Column with the group of each row, for --cv group"
+    )
+
+
+def split_columns(args) -> list[str]:
+    """The columns of the table that args use for the folds, not as features"""
+    if args.cv == "spatial_blocks":
+        if args.block_size is None:
+            raise ValueError("--cv spatial_blocks needs --block_size")
+        return [args.x_column, args.y_column]
+    if args.cv == "group":
+        if not args.group_column:
+            raise ValueError("--cv group needs --group_column")
+        return [args.group_column]
+    return []
+
+
+def cv_groups(args, table):
+    """The group of every row of table for the cross-validation, or None"""
+    import numpy as np
+
+    from point_eo.training import spatial_blocks
+
+    if args.cv == "random":
+        return None
+    logging.getLogger(__name__).info(
+        "Cross-validation by %s", args.cv.replace("_", " ")
+    )
+    if args.cv == "group":
+        return table.extra[args.group_column].to_numpy()
+    x, y = (table.extra[c].to_numpy() for c in (args.x_column, args.y_column))
+    for name, values in (("x", x), ("y", y)):
+        if not np.issubdtype(values.dtype, np.number):
+            raise ValueError(f"The {name} coordinates are not numbers")
+    return spatial_blocks(x, y, args.block_size)
+
+
 def add_table_args(parser):
     """Arguments of the commands that read a training table"""
     parser.add_argument(
         "--input",
         required=True,
-        help="CSV with the training data. The first column is the target, the "
-        "others are features in the band order of the raster",
+        help="CSV with the training data. Unless --target and --features say "
+        "otherwise, the first column is the target and the others are features "
+        "in the band order of the raster",
+    )
+    parser.add_argument(
+        "--target",
+        help="Column with the class. Default: the first column",
+    )
+    parser.add_argument(
+        "--features",
+        type=name_list,
+        help="Comma-separated feature columns, in the band order of the raster. "
+        "Default: all columns except the target and those used by --cv",
     )
     parser.add_argument(
         "--out_folder",
@@ -79,9 +165,21 @@ def load_table(args):
     from point_eo import tables
 
     logger = logging.getLogger(__name__)
-    table = tables.read_table(args.input, separator=args.separator, decimal=args.decimal)
+    table = tables.read_table(
+        args.input,
+        target=args.target,
+        features=args.features,
+        extra=split_columns(args),
+        separator=args.separator,
+        decimal=args.decimal,
+    )
     logger.info("Input: %s", args.input)
     logger.info("Target column: %s", table.target.name)
+    if args.cv == "random" and {"x", "y"} <= set(table.feature_names):
+        logger.warning(
+            "The columns x and y are used as features. If they are coordinates, "
+            "use --cv spatial_blocks or list the features with --features"
+        )
     logger.info("Feature columns:")
     for i, name in enumerate(table.feature_names, start=1):
         logger.info("  %d\t%s", i, name)

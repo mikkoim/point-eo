@@ -10,6 +10,8 @@ Training:
 - A table with one column, or with a feature that is not a number, is an error that names the problem.
 - `analysis` writes each run into its own folder `<out_folder>/<out_prefix>__<table>__<time>/` with `model.pkl`, `label_map.txt`, `metrics.json`, `metrics.png`, `confusion.png`, `permutation_importance.png`, `predictions.csv` and `run.log`.
 - `metrics.json` is new. The results are also reported with their standard deviation over the folds and with macro F1, and a class with fewer samples than folds gives a warning.
+- New: `--target` and `--features` in `analysis` and `feature_selection` name the target and feature columns, instead of the first column and the rest.
+- New: `--cv spatial_blocks` (with `--block_size`, `--x_column`, `--y_column`) and `--cv group` (with `--group_column`) cross-validate with whole blocks or groups in each fold (`StratifiedGroupKFold`), so that close-by points do not inflate the scores. The columns used for the split are not features. `random` stays the default. `sample_raster --coords` writes the columns `x` and `y` for this.
 - The legend of the metrics figure is no longer cut off.
 - Each run has its own log file, without colour codes. The output is no longer coloured.
 

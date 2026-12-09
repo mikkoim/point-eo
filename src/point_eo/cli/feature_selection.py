@@ -7,7 +7,9 @@ from datetime import datetime
 from pathlib import Path
 
 from point_eo.cli.common import (
+    add_cv_args,
     add_table_args,
+    cv_groups,
     load_table,
     log_handlers,
     positive_int,
@@ -27,6 +29,7 @@ def add_args(subparser):
     )
     parser.set_defaults(func=main)
     add_table_args(parser)
+    add_cv_args(parser)
     parser.add_argument(
         "--sequential_feature_selector",
         action="store_true",
@@ -69,7 +72,13 @@ def run(args):
     model = training.build_random_forest(random_state=args.random_seed)
     logger.info("Cross-validating a baseline Random Forest classifier, 5 folds")
     cv = training.cross_validate(
-        model, X, y, n_splits=5, random_state=args.random_seed, importance_repeats=10
+        model,
+        X,
+        y,
+        n_splits=5,
+        random_state=args.random_seed,
+        importance_repeats=10,
+        groups=cv_groups(args, table),
     )
     metrics = evaluation.evaluate(cv)
     logger.info(

@@ -58,7 +58,9 @@ point-eo analysis ^
     --out_folder models\\demo_rf ^
     --remove_classes_smaller_than 6
 
-Taulukko luetaan `sample_raster`-komennon muodossa (pilkku erottimena, desimaalipiste, kohdeluokka ensimmäisessä sarakkeessa). Muille taulukoille annetaan `--separator` ja `--decimal`.
+Taulukko luetaan `sample_raster`-komennon muodossa (pilkku erottimena, desimaalipiste, kohdeluokka ensimmäisessä sarakkeessa). Muille taulukoille annetaan `--separator` ja `--decimal`. Jos kohdeluokka ei ole ensimmäinen sarake tai vain osa sarakkeista on piirteitä, ne nimetään parametreilla `--target` ja `--features band0,band1,...`.
+
+Jos opetuspisteet ovat lähellä toisiaan, satunnaiset ristiinvalidoinnin osat yliarvioivat tarkkuutta. Silloin datan voi jakaa sijainnin mukaan: `--cv spatial_blocks --block_size 5000` pitää kunkin 5000 m ruudun pisteet samassa osassa (taulukossa sarakkeet `x` ja `y`, jotka `sample_raster --coords` kirjoittaa), ja `--cv group --group_column ryhmä` pitää saman ryhmäarvon rivit yhdessä. Jakoon käytettyjä sarakkeita ei käytetä piirteinä.
 
 Mallin tarkkuusmetriikat ja muut tiedot tulostetaan komentoriville. Jokainen ajo saa oman kansion
 `<out_folder>\<out_prefix>__<taulukko>__<aika>`, jossa ovat malli (`model.pkl`, joka sisältää myös luokkien ja piirteiden nimet sekä kirjastojen versiot), luokkien nimet (`label_map.txt`),

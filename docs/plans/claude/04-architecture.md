@@ -3,7 +3,8 @@
 ## Status: all six steps done (2026-12-08, 2026-12-09)
 
 - Step 6 (2026-12-09): `point_eo/__init__.py` exports the core workflow (`ModelBundle`, `load_model`, `read_table`, `TrainingTable`, `sample_raster`, `SampledPoints`, `build_random_forest`, `cross_validate`, `select_features`, `predict_array`, `predict_raster`, `valid_mask`, `postprocess_raster`, `set_band_descriptions`) lazily through a module `__getattr__` (PEP 562), so `import point_eo` loads no heavy library (`tests/test_api.py`). `evaluation`, `plots`, `importance` and the class-table helpers stay in their modules. `__version__` comes from `importlib.metadata`. The demo notebook samples, cross-validates and fits with the library, then predicts; its code cells were run by hand.
-- Still open from this plan: `--target`/`--features`, a GeoPackage/GeoParquet sampling output, `skops` as a model format, `nodata` in the bundle.
+- Done (2026-12-09): `--target`/`--features` on `analysis` and `feature_selection` (`tables.read_table(target=, features=, extra=)`; `TrainingTable.extra` holds columns that are neither, such as coordinates and groups) and `sample_raster --coords`.
+- Still open from this plan: a GeoPackage/GeoParquet sampling output, `skops` as a model format, `nodata` in the bundle.
 
 - Step 5 (2026-12-09): `sampling.py` (`sample_raster` returns `SampledPoints`: points, target, bands, dropped; `.table` is the CSV), `selection.py` (`select_features`), `importance.importance_frame` and `importance_ranking`, and `postprocess.set_band_descriptions`. The commands only parse arguments, call these and write files. `scripts/` is now `cli/` with `cli.py` as `cli/__init__.py` and a `__main__.py`. `feature_selection` uses `training.cross_validate`, so its importance is on held-out folds (plan 05).
 - `sample_raster` still reads the points with `geopandas` and writes both outputs in the command; a GeoPackage/GeoParquet output is open.
@@ -15,7 +16,6 @@
 - Old spellings are rewritten in `cli.rename_deprecated` before parsing, from `ALIASES` in the command module, so they do not appear in `--help`.
 - `tables.py`, `training.py`, `evaluation.py`, `plots.py` and `importance.py` (permutation importance only).
 - `analysis` writes a run folder. `predict` names the outputs of a `model.pkl` after that folder.
-- Not done from "Training table": `--target` and `--features`. They are needed for spatial cross-validation.
 
 ## Problems
 

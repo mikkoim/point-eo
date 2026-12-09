@@ -6,6 +6,8 @@ Items that run without errors but can mislead. The crashes and ignored flags are
 
 ### Spatial cross-validation
 
+**Done (2026-12-09):** `--cv random|spatial_blocks|group` with `--block_size`, `--x_column`, `--y_column` and `--group_column` on `analysis` and `feature_selection` (`StratifiedGroupKFold`, or `GroupShuffleSplit` with `--n_splits 1`; `training.spatial_blocks`, `cross_validate(groups=...)`). The coordinates come from `sample_raster --coords` (columns `x`, `y` in the raster CRS, off by default); columns used for the split are extra columns of the table, not features. Too few groups for the folds is an error. Not done: a reliability check that tells whether blocks are larger than the spatial autocorrelation range.
+
 `analysis` uses random `StratifiedKFold`. When training points are clustered (several pixels per field plot, or dense campaigns), neighbours land in both train and test folds and accuracy is overestimated.
 
 - Add `--cv random|spatial_blocks|group`, with `--block_size` (CRS units) or `--group_column`, using `StratifiedGroupKFold`.
