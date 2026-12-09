@@ -12,7 +12,8 @@ Analysis of the `dev` branch at `e957f20`, 2026-12-08.
 - **0.2.0, continued (2026-12-09):** plan 04 step 6: public API in `__init__.py` (lazy), `__version__` from metadata, the notebook trains with the library. Plan 04's steps are all done.
 - **0.2.0, continued (2026-12-09):** `--target`/`--features`, `--cv spatial_blocks|group` and `sample_raster --coords` (plans 04–05).
 - **0.2.0, continued (2026-12-09):** plan 06: unused dependencies removed, lower bounds, CI wheel job, `demo.md` fixes and data requirements, `docs_fin.md` shortened.
-- **Next:** the demo class table (needs the CORINE legend), README pip instructions after CI, regenerated images and test data, and the 0.2.0 release.
+- **0.2.0, continued (2026-12-09):** CI passes on Linux and Windows at `22658af` including the wheel job; the README installs with plain `pip`; the demo's CORINE legend is verified (Finnish 20 m raster values).
+- **Next:** the demo class table (display names: open), the raster recreation script (corner mask: open), regenerated images and test data, and the 0.2.0 release.
 
 ## Summary
 

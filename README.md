@@ -18,7 +18,17 @@ See the [demo notebook](docs/demo_notebook.ipynb) for a demo of the Python API.
 
 ## Installation
 
-`point-eo` depends on GDAL, which is installed from conda-forge. The easiest way is [pixi](https://pixi.sh):
+`point-eo` needs Python 3.10–3.12 (CI tests 3.12) and installs with plain `pip`, because the `rasterio` wheels bundle GDAL. In a virtual environment:
+
+```cmd
+python -m venv .venv
+.venv\Scripts\activate
+pip install git+https://github.com/sykefi/point-eo
+```
+
+(On Linux and macOS, activate with `source .venv/bin/activate`.)
+
+The GDAL Python bindings (`osgeo`) are optional. Only the raster attribute table of the class raster needs them, and `predict` skips it without them. To get them, use conda-forge. The easiest way is [pixi](https://pixi.sh), which also gives the development environment:
 
 ```cmd
 git clone https://github.com/sykefi/point-eo
