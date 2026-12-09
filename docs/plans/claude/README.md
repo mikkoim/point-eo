@@ -9,7 +9,8 @@ Analysis of the `dev` branch at `e957f20`, 2026-12-08.
 - **0.2.0, continued (2026-12-08):** TPOT and the logistic regression coefficients removed, scikit-learn upgraded, and steps 1–3 of plan 04 (CLI, `tables.py`, `analysis` split) with the reporting items of plan 05.
 - **0.2.0, continued (2026-12-09):** plan 04 step 4, the model bundle (`point_eo.model`, `analysis --class_table`).
 - **0.2.0, continued (2026-12-09):** plan 04 step 5: `sampling`, `selection`, `scripts/` renamed to `cli/`, and `feature_selection` importance on held-out folds (plan 05).
-- **Next:** plan 04 step 6 (public API in `__init__.py`, `__version__` from metadata, the notebook), `--target`/`--features` and spatial cross-validation (plans 04–05).
+- **0.2.0, continued (2026-12-09):** plan 04 step 6: public API in `__init__.py` (lazy), `__version__` from metadata, the notebook trains with the library. Plan 04's steps are all done.
+- **Next:** `--target`/`--features` and spatial cross-validation (plans 04–05), then plan 06 (dependencies, demo data, docs) and the 0.2.0 release.
 
 ## Summary
 
