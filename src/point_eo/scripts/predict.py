@@ -17,7 +17,7 @@ def add_args(subparser):
         "GeoTIFFs of probabilities, classes and confidence.",
     )
     parser.set_defaults(func=main)
-    parser.add_argument("--model", required=True, help="Location of pickled model")
+    parser.add_argument("--model", required=True, help="Location of the pickled model")
     parser.add_argument(
         "--input_raster", required=True, help="The input raster to be classified"
     )

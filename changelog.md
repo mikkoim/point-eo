@@ -21,6 +21,8 @@ All commands:
 - `--version` and help texts for every command and argument. `--help` starts faster.
 - Python modules `point_eo.tables`, `training`, `evaluation`, `plots` and `importance`.
 - `predict` names the outputs of a `model.pkl` after its folder.
+- `analysis` saves a model bundle (`point_eo.model.ModelBundle`) in `model.pkl`: the classifier with its class names, feature names, class table, library versions and metadata. `predict` rejects a raster with the wrong number of bands naming the model's feature count, warns if the band descriptions differ from the feature names, and warns if scikit-learn or numpy differ from the versions that made the model. A pickled bare scikit-learn classifier still works.
+- New: `analysis --class_table`, which stores the codes and colours of the class raster in the model. `predict --class_table` overrides it.
 
 Command line of `predict` and post-processing:
 

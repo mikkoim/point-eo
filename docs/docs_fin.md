@@ -61,7 +61,7 @@ point-eo analysis ^
 Taulukko luetaan `sample_raster`-komennon muodossa (pilkku erottimena, desimaalipiste, kohdeluokka ensimmäisessä sarakkeessa). Muille taulukoille annetaan `--separator` ja `--decimal`.
 
 Mallin tarkkuusmetriikat ja muut tiedot tulostetaan komentoriville. Jokainen ajo saa oman kansion
-`<out_folder>\<out_prefix>__<taulukko>__<aika>`, jossa ovat malli (`model.pkl`), luokkien nimet (`label_map.txt`),
+`<out_folder>\<out_prefix>__<taulukko>__<aika>`, jossa ovat malli (`model.pkl`, joka sisältää myös luokkien ja piirteiden nimet sekä kirjastojen versiot), luokkien nimet (`label_map.txt`),
 metriikat (`metrics.json`), kuvat, ennusteet (`predictions.csv`) ja loki (`run.log`).
 Tulostettavien kuvaajien fonttikokoja voi muuttaa parametereilla
 ```cmd
@@ -89,7 +89,7 @@ Tulokset ovat Cloud Optimized GeoTIFF -rastereita, joiden koordinaatisto ja ruud
 - `_S.qml`: QGIS-tyylitiedosto, joka latautuu automaattisesti `_S.tif`-rasterin mukana
 
 Todennäköisyydet tallennetaan kokonaislukuina 0–254 (kerroin 1/254), ja 255 on nodata. Pikseli on nodata, kun sen kaikki kanavat ovat nodataa.
-Koodit numeroidaan ykkösestä luokkien järjestyksessä. Omat koodit ja värit annetaan `--class_table`-tiedostolla (sarakkeet `code,name,color`, pilkulla erotettuina).
+Koodit numeroidaan ykkösestä luokkien järjestyksessä. Omat koodit ja värit annetaan `--class_table`-tiedostolla (sarakkeet `code,name,color`, pilkulla erotettuina). Tiedoston voi antaa myös `analysis`-komennolle, jolloin se tallentuu malliin; `predict`in `--class_table` ohittaa sen. `predict` varoittaa, jos rasterin kanavien kuvaukset eroavat mallin piirteiden nimistä.
 
 Hyödyllisiä parametreja:
 

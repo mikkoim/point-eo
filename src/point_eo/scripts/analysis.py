@@ -5,7 +5,6 @@ Cross-validates and fits a random forest on a training table
 import argparse
 import json
 import logging
-import pickle
 from datetime import datetime
 from pathlib import Path
 
@@ -73,6 +72,12 @@ def add_args(subparser):
         "labels. Default 18,10,18",
     )
     parser.add_argument(
+        "--class_table",
+        help="CSV with the columns code,name[,color] that sets the values and "
+        "colours of the class rasters of this model. Stored in the model; "
+        "predict --class_table overrides it. Default: classes numbered from 1",
+    )
+    parser.add_argument(
         "--n_estimators",
         type=positive_int,
         default=100,
@@ -117,11 +122,17 @@ def main(args):
 def run(args, run_dir: Path, timestamp: str):
     import numpy as np
     import pandas as pd
-    import sklearn
 
-    from point_eo import __version__, evaluation, plots, training
+    from point_eo import evaluation, plots, training
+    from point_eo.model import ModelBundle, current_versions
+    from point_eo.postprocess import class_entries, read_class_table
 
     table, removed = load_table(args)
+    class_table = None
+    if args.class_table:
+        class_table = read_class_table(args.class_table)
+        # fail before the training if a class is missing
+        class_entries(sorted(table.target.unique()), class_table)
     X = table.features.to_numpy()
     y = table.target.to_numpy()
 
@@ -188,11 +199,7 @@ def run(args, run_dir: Path, timestamp: str):
         removed_classes=removed,
         features=table.feature_names,
         options={k: v for k, v in vars(args).items() if k not in ("func", "command")},
-        versions={
-            "point-eo": __version__,
-            "scikit-learn": sklearn.__version__,
-            "numpy": np.__version__,
-        },
+        versions=current_versions(),
         timestamp=timestamp,
     )
     (run_dir / "metrics.json").write_text(
@@ -201,9 +208,19 @@ def run(args, run_dir: Path, timestamp: str):
 
     # The final model is fitted on all the data
     model.fit(X, y)
-    with open(run_dir / "model.pkl", "wb") as f:
-        pickle.dump(model, f)
+    bundle = ModelBundle.from_estimator(
+        model,
+        feature_names=table.feature_names,
+        class_table=class_table,
+        versions=metrics["versions"],
+        metadata={
+            key: metrics[key]
+            for key in ("overall", "samples", "removed_classes", "options", "timestamp")
+        }
+        | {"input": str(args.input)},
+    )
+    bundle.save(run_dir / "model.pkl")
     (run_dir / "label_map.txt").write_text(
-        "".join(f"{name}\n" for name in model.classes_), encoding="utf-8"
+        "".join(f"{name}\n" for name in bundle.classes), encoding="utf-8"
     )
     logger.info("\nSaved the model, metrics and figures to %s", run_dir)

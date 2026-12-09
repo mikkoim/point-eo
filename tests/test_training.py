@@ -1,11 +1,11 @@
 import json
-import pickle
 
 import numpy as np
 import pandas as pd
 import pytest
 
 from conftest import CLASSES, run_cli
+from point_eo.model import load_model
 
 NAMES = dict(zip(CLASSES, ["water", "birch forest", "mire"]))
 
@@ -16,7 +16,7 @@ def run_dir(out_folder):
 
 
 def analysis(table, tmp_path, *extra, name="run"):
-    """Returns the fitted model"""
+    """Returns the fitted classifier of the model bundle"""
     csv = tmp_path / "table.csv"
     table.to_csv(csv, index=False)
     out_folder = tmp_path / name
@@ -28,7 +28,7 @@ def analysis(table, tmp_path, *extra, name="run"):
         "--n_estimators", 10,
         *extra,
     )
-    return pickle.loads((run_dir(out_folder) / "model.pkl").read_bytes())
+    return load_model(run_dir(out_folder) / "model.pkl")[0].estimator
 
 
 def test_label_map_matches_model(tmp_path, training_table):

@@ -77,7 +77,7 @@ Each run gets its own folder, `<out_folder>\<out_prefix>__<table>__<time>`:
 
 | File | Content |
 |------|---------|
-| `model.pkl` | The model, fitted on all the data. Used by `predict` |
+| `model.pkl` | The model bundle: the classifier fitted on all the data, with its class names, feature names, class table, library versions and the table, options and scores of the run. Used by `predict` |
 | `label_map.txt` | The class names in the order of the model |
 | `metrics.json` | Scores over all folds and for each fold, scores per class, the confusion matrix, and the options of the run |
 | `metrics.png` | Scores and number of samples per class |
@@ -96,6 +96,8 @@ The fonts of the output graphs can be changed with the parameters
 ```
 
 A `.pkl` file runs code when it is loaded, so only use models you trust.
+
+`predict` checks the bundle against the raster: the number of bands must match, and it warns if the band descriptions of the raster differ from the feature names of the table, or if scikit-learn or numpy differ from the versions that made the model. To fix the codes and colours of the class raster in the model, give `--class_table my_classes.csv` (see `predict` below); `predict --class_table` overrides it.
 
 If your dataset has a lot of classes, the output rasters can be very large, as they have as many channels as your training data has classes. You can reduce the number of classes by removing classes that have less than X samples with the parameter `--remove_classes_smaller_than X`.
 
@@ -167,7 +169,7 @@ A pixel is nodata when all its bands are nodata. If the raster does not declare 
 
 A pixel of `_S.tif` holds a number. By default the classes are numbered from 1 in sorted order, so in the demo `1` is CLC class `23`. The names are stored in the file and in `_classes.csv`.
 
-To choose the numbers and colours yourself, and to keep them the same between models, give a comma separated file with `--class_table`. The `name` column holds the class labels of your training data. The `color` column is optional.
+To choose the numbers and colours yourself, and to keep them the same between models, give a comma separated file with `--class_table`, either to `analysis` (it is stored in the model) or to `predict` (it overrides the model's). The `name` column holds the class labels of your training data. The `color` column is optional.
 
 ```
 code,name,color

@@ -7,7 +7,8 @@ Analysis of the `dev` branch at `e957f20`, 2026-12-08.
 - **0.1.1 (2026-12-08):** plan 01 steps 1–3 and the *now* items of plan 02, plus B16. CI passes on Linux and Windows.
 - **0.2.0 (unreleased, 2026-12-08):** plan 03, the `predict` rewrite, on `dev`. Pushed with the changes below; CI passes on Linux and Windows at `370f307`.
 - **0.2.0, continued (2026-12-08):** TPOT and the logistic regression coefficients removed, scikit-learn upgraded, and steps 1–3 of plan 04 (CLI, `tables.py`, `analysis` split) with the reporting items of plan 05.
-- **Next:** plan 04, steps 4–6 (model bundle, moving the rest, public API), with the feature importance items of plan 05.
+- **0.2.0, continued (2026-12-09):** plan 04 step 4, the model bundle (`point_eo.model`, `analysis --class_table`).
+- **Next:** plan 04, steps 5–6 (move `sample_raster`, post-processing and feature selection into the library, public API), with the feature importance items of plan 05.
 
 ## Summary
 

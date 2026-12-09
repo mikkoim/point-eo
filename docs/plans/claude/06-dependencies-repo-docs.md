@@ -8,7 +8,7 @@ Done 2026-12-08: the `scikit-learn` limits are lifted (1.9.1 locked) and the tes
 |-----|---------|-------------|
 | `requires-python <3.13` | Probably the limits lifted above | Retest with a newer Python |
 
-Old `.pkl` models do not need to keep loading. Say in the changelog that they must be retrained; the model bundle ([plan 04](04-architecture.md)) records versions so later mismatches give a clear error.
+Old `.pkl` models do not need to keep loading. Say in the changelog that they must be retrained; the model bundle ([plan 04](04-architecture.md)) records versions, and `predict` warns when they differ.
 
 ## Dependencies
 

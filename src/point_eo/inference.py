@@ -8,7 +8,6 @@ import hashlib
 import json
 import logging
 import os
-import pickle
 import shutil
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -26,6 +25,7 @@ from rasterio.windows import Window
 from rasterio.windows import transform as window_transform
 from tqdm import tqdm
 
+from point_eo.model import as_bundle, load_model, model_name
 from point_eo.postprocess import (
     Product,
     class_array,
@@ -45,14 +45,6 @@ TILE_FORMAT = 1
 OUTPUTS = ("proba", "class", "confidence")
 
 
-def check_band_count(model, n_bands: int) -> None:
-    n_features = getattr(model, "n_features_in_", None)
-    if n_features is not None and n_features != n_bands:
-        raise ValueError(
-            f"The model expects {n_features} bands, but the raster has {n_bands}"
-        )
-
-
 def valid_mask(data: np.ndarray, nodata: float) -> np.ndarray:
     """(y, x) mask of a (bands, y, x) array, False where all bands are nodata"""
     empty = np.isnan(data) if np.isnan(nodata) else data == nodata
@@ -63,18 +55,19 @@ def predict_array(model, data: np.ndarray, valid: np.ndarray | None = None) -> n
     """Class probabilities of every pixel.
 
     Args:
-        model: fitted classifier with `predict_proba`
+        model: a `ModelBundle`, or a fitted classifier with `predict_proba`
         data: (bands, y, x), bands in the order the model was trained on
         valid: (y, x) mask of the pixels to classify, all of them if None
 
     Returns:
-        float32 (classes, y, x), classes in the order of `model.classes_`.
+        float32 (classes, y, x), classes in the order of `model.classes`.
         NaN where `valid` is False.
     """
     data = np.asarray(data)
     if data.ndim != 3:
         raise ValueError(f"Expected a (bands, y, x) array, got shape {data.shape}")
-    check_band_count(model, data.shape[0])
+    bundle = as_bundle(model)
+    bundle.check_bands(data.shape[0])
 
     if valid is None:
         valid = np.ones(data.shape[1:], dtype=bool)
@@ -85,9 +78,9 @@ def predict_array(model, data: np.ndarray, valid: np.ndarray | None = None) -> n
                 f"The mask has shape {valid.shape}, the data {data.shape[1:]}"
             )
 
-    proba = np.full((len(model.classes_), *data.shape[1:]), np.nan, dtype=np.float32)
+    proba = np.full((len(bundle.classes), *data.shape[1:]), np.nan, dtype=np.float32)
     if valid.any():
-        proba[:, valid] = model.predict_proba(data[:, valid].T).T
+        proba[:, valid] = bundle.estimator.predict_proba(data[:, valid].T).T
     return proba
 
 
@@ -147,22 +140,6 @@ def window_polygon(window: Window, transform) -> shapely.Polygon:
 class PredictionResult:
     outputs: dict[str, Path]  # "proba", "class", "confidence" -> raster
     tiles_dir: Path | None  # None unless the tiles were kept
-
-
-def load_model(model):
-    """The model and a hash that identifies it. `model` may be a path to a pickle"""
-    if isinstance(model, (str, Path)):
-        content = Path(model).read_bytes()
-        return pickle.loads(content), hashlib.sha256(content).hexdigest()
-    return model, hashlib.sha256(pickle.dumps(model)).hexdigest()
-
-
-def model_name(path: str | Path) -> str:
-    """Names a model file in output names. model.pkl is named after its folder"""
-    path = Path(path).resolve()
-    if path.stem == "model" and path.parent.name:
-        return path.parent.name
-    return path.stem
 
 
 def tile_path(tiles_dir: Path, product: Product, window: Window) -> Path:
@@ -330,13 +307,16 @@ def predict_raster(
     from the finished tiles when called again with the same inputs.
 
     Args:
-        model: fitted classifier with `predict_proba`, or the path to a pickle
+        model: path to a pickled `ModelBundle` (as written by `analysis`) or
+            classifier, or a bundle or fitted classifier with `predict_proba`
         input_path: raster with the bands in the order of the training data
         output_dir: folder for the outputs and, during the run, the tiles
         extent: path or GeoDataFrame, only pixels with their centre inside are
             classified and the output is cropped to its bounds
         outputs: which of "proba", "class" and "confidence" to write
-        class_table: CSV with the columns code,name[,color] for the class raster
+        class_table: CSV with the columns code,name[,color] for the class raster,
+            instead of the table of the model. Without either, classes are
+            numbered from 1
         tile_size: side of the tiles in pixels, chosen from workers and memory_mb
             if not given
         workers: tiles classified at the same time, default the number of CPUs
@@ -355,7 +335,7 @@ def predict_raster(
     The outputs are Cloud Optimized GeoTIFFs with the grid of the input:
 
     - `<name>_C.tif`: probabilities, one band per class in the order of
-      `model.classes_` and named after it, scaled to 0..1 by the band scale
+      `model.classes` and named after it, scaled to 0..1 by the band scale
     - `<name>_S.tif`: code of the most probable class, with `<name>_classes.csv`
       and the QGIS style `<name>_S.qml`
     - `<name>_M.tif`: its probability, scaled like the probabilities
@@ -377,9 +357,9 @@ def predict_raster(
         if isinstance(model, (str, Path)):
             name = f"{name}__{model_name(model)}"
     model, model_hash = load_model(model)
-    if not hasattr(model, "predict_proba"):
-        raise ValueError(f"The model {type(model).__name__} has no predict_proba")
-    classes = [str(c) for c in model.classes_]
+    classes = model.classes
+    if class_table is None:
+        class_table = model.class_table
     out_dir = Path(output_dir)
     tiles_dir = out_dir / f"{name}_tiles"
 
@@ -392,7 +372,7 @@ def predict_raster(
     out_paths = {key: out_dir / f"{name}_{p.suffix}.tif" for key, p in products.items()}
 
     with rio.open(input_path) as src:
-        check_band_count(model, src.count)
+        model.check_bands(src.count, src.descriptions)
         crs = src.crs
         if assign_crs is not None:
             if crs is not None:
@@ -506,7 +486,7 @@ def predict_raster(
         # With a single thread the model can use its own parallelism.
         # `map` cancels the remaining tiles if one of them fails
         pool_size = max(1, min(workers, len(todo)))
-        n_jobs = single_threaded(model) if pool_size > 1 else nullcontext()
+        n_jobs = single_threaded(model.estimator) if pool_size > 1 else nullcontext()
         with n_jobs, ThreadPoolExecutor(pool_size) as pool:
             for _ in tqdm(
                 pool.map(classify, todo),

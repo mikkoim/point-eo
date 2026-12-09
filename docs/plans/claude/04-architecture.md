@@ -1,6 +1,9 @@
 # 04. Architecture
 
-## Status: steps 1–3 done (2026-12-08)
+## Status: steps 1–4 done (2026-12-08, 2026-12-09)
+
+- Step 4 (2026-12-09): `model.py` with `ModelBundle`, pickled as `model.pkl` by `analysis`. Fields: `estimator`, `classes`, `feature_names`, `class_table`, `versions`, `metadata`, `format`. `load_model` wraps a bare pickled or in-memory classifier (no feature names), so notebooks and tests can still pass an estimator. `predict_raster` raises on a wrong band count, warns if band descriptions differ from `feature_names` (not for the default `band0…` names or an undescribed raster) and warns on a scikit-learn or numpy version mismatch (a warning, not an error: the pickle may still work). `analysis --class_table` stores the code and colour table; `predict --class_table` overrides it.
+- Decided, not in the bundle: `nodata`, because nothing records it (`sample_raster` does not write it to the CSV). Add it when it has a source. Pickle stays the format; `skops` is open.
 
 - Commands register with `set_defaults(func=...)` and import heavy libraries in the function. `--help` went from 1.8 s to 0.6 s.
 - Old spellings are rewritten in `cli.rename_deprecated` before parsing, from `ALIASES` in the command module, so they do not appear in `--help`.

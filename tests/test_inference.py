@@ -269,7 +269,7 @@ def test_model_n_jobs_is_restored(tmp_path, monkeypatch, model, raster_path):
     seen = []
 
     def spy(*args):
-        seen.append(args[0].n_jobs)
+        seen.append(args[0].estimator.n_jobs)
         return predict_array(*args)
 
     monkeypatch.setattr(inference, "predict_array", spy)

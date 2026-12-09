@@ -10,6 +10,7 @@ import json
 import logging
 import os
 import xml.etree.ElementTree as ET
+from collections.abc import Mapping
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
@@ -81,8 +82,8 @@ def class_entries(names: list[str], class_table=None) -> list[ClassEntry]:
     """Code and colour of every class, in the order of `names`.
 
     Without a class table the codes are numbered from 1 in sorted order. With
-    one, codes and colours come from it, so that a class keeps its code across
-    models.
+    one (a CSV path or the mapping `read_class_table` returns), codes and
+    colours come from it, so that a class keeps its code across models.
     """
     if len(set(names)) != len(names):
         raise ValueError(f"Class names are not unique: {names}")
@@ -90,7 +91,11 @@ def class_entries(names: list[str], class_table=None) -> list[ClassEntry]:
     if class_table is None:
         table = {name: (code, None) for code, name in enumerate(ordered, start=1)}
     else:
-        table = read_class_table(class_table)
+        table = (
+            dict(class_table)
+            if isinstance(class_table, Mapping)
+            else read_class_table(class_table)
+        )
         missing = [name for name in ordered if name not in table]
         if missing:
             raise ValueError(f"Classes missing from the class table: {missing}")
