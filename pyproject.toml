@@ -67,6 +67,8 @@ point-eo = { path = ".", editable = true }
 # runs docs/demo_notebook.ipynb in VS Code (pick the interpreter .pixi/envs/default).
 [tool.pixi.feature.dev.dependencies]
 ipykernel = ">=6"
+ruff = "*"
+ty = "*"
 
 [tool.pixi.environments]
 default = ["dev"]
@@ -74,6 +76,19 @@ default = ["dev"]
 [tool.pixi.tasks]
 demo-data = "python data/make_demo_raster.py"
 test = { cmd = "pytest tests", depends-on = ["demo-data"] }
+lint = "ruff check ."
+format = "ruff format ."
+format-check = "ruff format --check ."
+typecheck = "ty check src"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 88
+# Python code blocks in the markdown files are sketches, not formatted code
+extend-exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "PTH", "NPY", "PD", "SIM", "RUF"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
