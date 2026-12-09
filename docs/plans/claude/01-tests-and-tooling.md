@@ -1,6 +1,6 @@
 # 01. Tests and tooling
 
-**Status (2026-12-08):** steps 1–3 are done; CI passes on Linux and Windows. The demo tests are marked `slow` (step 6). Steps 4 and 5 are open.
+**Status (2026-12-08):** steps 1–3 are done; CI passes on Linux and Windows. The demo tests are marked `slow` (step 6). Steps 4 and 5 are done (2026-12-09).
 
 ## Problem
 
@@ -50,6 +50,8 @@ GitHub Actions with `prefix-dev/setup-pixi`, `pixi run test`, on `linux-64` and 
 
 ### 4. Ruff
 
+**Done (2026-12-09):** configured as below, with `lint`, `format`, `format-check` and `typecheck` pixi tasks and a CI `lint` job. The first `ruff format` pass is its own commit, listed in `.git-blame-ignore-revs`. The lint findings were fixed in one pass instead of module by module (77, mostly `zip(strict=True)`, `Path.open`, `[*a, b]` over `a + [b]`).
+
 Add to the `dev` group and `[tool.pixi.tasks]` (`lint`, `format`):
 
 ```toml
@@ -64,6 +66,8 @@ select = ["E", "F", "I", "B", "UP", "PTH", "NPY", "PD", "SIM", "RUF"]
 Commit the first `ruff format` pass on its own and list it in `.git-blame-ignore-revs`. Fix lint findings module by module as part of [plan 04](04-architecture.md), not in one sweep.
 
 ### 5. Type hints
+
+**Done (2026-12-09), with ty instead of pyright or mypy:** `ty check src` is clean and blocks CI. ty found real wrinkles, now fixed: `predict_raster` rebound `model` and `class_table` to values of other types, and set `tiles_dir = None` after using it as a `Path`. Tests, benchmarks and the notebook are not type checked. Type hints are still thin on older functions (many parameters such as `model` and `class_table` are unannotated), so ty infers little there.
 
 Add them to new and rewritten code. Introduce `pyright` or `mypy` in CI once the library layer exists.
 
