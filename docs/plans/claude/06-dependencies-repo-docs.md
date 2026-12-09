@@ -12,12 +12,12 @@ Old `.pkl` models do not need to keep loading. Say in the changelog that they mu
 
 ## Dependencies
 
-- `scipy` is not imported by the package.
+- Done 2026-12-09: `dask` and `scipy` removed (neither is imported; scikit-learn brings scipy). `rioxarray` and `xarray` moved to the optional extra `notebook`; pixi still installs them for the notebook.
 - Done: `tpot`, `xgboost` and `setuptools` went with TPOT (2026-12-08).
-- Since [plan 03](03-prediction-pipeline.md), the package does not import `dask`, `rioxarray` or `xarray`. Remove `dask`; `rioxarray` and `xarray` are only used by the notebook. They are still listed.
+- Since [plan 03](03-prediction-pipeline.md), the package does not import `dask`, `rioxarray` or `xarray`. Remove `dask`; `rioxarray` and `xarray` are only used by the notebook. 
 - No command needs `osgeo` or `gdalbuildvrt` (`osgeo` is optional, for the raster attribute table), so `pip install point-eo` should work, since rasterio wheels bundle GDAL. Check this on a clean machine before changing the README.
-- Give the remaining dependencies lower bounds in `[project]`. Check in CI that a pip install of the built wheel runs.
-- The version is written in both `pyproject.toml` and `__init__.py`. Keep one.
+- Done 2026-12-09: lower bounds in `[project]` and `[tool.pixi.dependencies]`, and a `wheel` job in CI (build the wheel, pip install it in a plain Python 3.12, run `point-eo --version` and the fast tests from a copy of `tests/`). The bounds are conservative guesses, not tested against the oldest versions; only the latest versions were tested. A clean Linux venv passed locally (173 passed); Windows is checked by CI. The README still says GDAL must come from conda-forge: change it once the Windows job has passed.
+- The version lives only in `pyproject.toml` (done in plan 04 step 6).
 
 ## Repository
 
@@ -33,7 +33,7 @@ Decided 2026-12-08: keep the area and the CORINE points (`data/points_clc.geojso
 
 Remaining, with the rest of 0.2.0:
 
-- A class table with CORINE names and colours, so the demo map reads `broad-leaved forest` instead of `23`.
+- A class table with CORINE names and colours, so the demo map reads names instead of codes. **Blocked:** the meaning of the demo's codes is unverified. The mean spectra of the sampled points do not fit the standard 44-class CLC legend (codes 47 and 48 are water-dark, code 23 has 355 of 949 points in a Finnish area), so they are probably the Finnish 20 m Corine raster values, whose legend is needed from the source. `demo.md` still calls 23 broad-leaved forest and 32 sparsely vegetated, which is also unchecked.
 - A script that recreates the raster from the public service. The empty area was copied from the old file, so the script needs a boundary polygon for it.
 - Regenerate `tests/data/` outputs and the figures in `docs/images/` when output formats change.
 
@@ -42,13 +42,9 @@ Remaining, with the rest of 0.2.0:
 Fix while the related code changes:
 
 - Done: `data/demo_model.pkl` is deleted.
-- `docs/demo.md`: mixes `cmd` (`^`) and PowerShell (backtick) line breaks; the TPOT evaluation command has no code fence; two sections are numbered 02.
-- `docs/docs_fin.md`: documents a `--output` flag that is now `--out_prefix`; refers to `rf_analysis.py`; names the sampled table `.tif` instead of `.csv`; contains machine-specific `E:\` paths.
-- `changelog.md`, 0.1.dev: says `predict` builds the grid from the extent bounds, but that code is commented out (`predict.py:283-287`).
-- `README.md`: clones `sykefi/point-eo` while this work is on `mikkoim/point-eo`. Check which is canonical.
+- Done 2026-12-09: `docs/demo.md` uses `^` line breaks throughout, single backslashes and consistent headings (the TPOT command is gone); `docs/docs_fin.md` is now a short Finnish quick start that links to `demo.md` (the stale flags, `rf_analysis.py` and `E:\` paths are gone); the 0.1.dev changelog entry says the extent code was commented out; `demo.md` has a data requirements section.
+- `README.md` keeps cloning `sykefi/point-eo` (decided 2026-12-09: the sykefi repository is canonical).
 
 Then:
 
-- Keep one English user guide. Two guides already disagree; either generate the Finnish one from the same structure or reduce it to a short quick start that links to the English one.
-- Add a "data requirements" section: CRS, nodata, band order, class label types.
 - Test the commands in the guide in CI (a shell script that the guide mirrors).

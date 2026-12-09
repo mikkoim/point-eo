@@ -19,6 +19,7 @@ All commands:
 
 - Old spellings that still work during 0.2.x, with a warning: `sample_raster --input` (now `--points`) and `feature_selection --n_features` (now `--n_features_to_select`).
 - Abbreviated arguments are not accepted.
+- Dependencies: `dask`, `scipy`, `xarray` and `rioxarray` are no longer required (the package does not import them; `pip install point-eo[notebook]` adds the last two for the demo notebook), and the remaining ones have lower bounds. CI installs the built wheel with pip, without conda, and runs the fast tests on it.
 - scikit-learn has no upper version limit (before: below 1.6). The pixi environment has 1.9.1.
 - `--version` and help texts for every command and argument. `--help` starts faster.
 - Public Python API: `from point_eo import ModelBundle, load_model, read_table, sample_raster, build_random_forest, cross_validate, select_features, predict_array, predict_raster, valid_mask, postprocess_raster, set_band_descriptions`. The names are imported on first use, so `import point_eo` stays fast. `point_eo.__version__` comes from the installed package's metadata (`pyproject.toml` is the only place with the version), and is `unknown` when the source tree is not installed. The demo notebook trains a model with the library and uses these names.
@@ -108,7 +109,7 @@ Project:
 ## 0.1.dev
 
 - Fixed a unnecessary null raster check in `postprocess_prediction.py`
-- `predict` checks now the bounds of the `--extent` file and calculates the cell grid based on this. Allows for large rasters to be processed with smaller extents.
+- `predict` was meant to check the bounds of the `--extent` file and calculate the cell grid from them, so that large rasters could be processed with smaller extents. That code was commented out in the release, so 0.1.x still built the grid from the whole raster (fixed in 0.2.0: the outputs are cropped to the bounds of `--extent`).
 - Calculated cells are split to lists of 1000, which should fix the `FileNotFoundError: [WinError 206] The filename or extension is too long` - error.
 - Demo extent file and command.
 

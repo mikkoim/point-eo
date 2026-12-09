@@ -8,13 +8,21 @@ To install the environment and the package, follow the installation instructions
 pixi shell
 ```
 
-The scripts in this demo are formatted to the Anaconda Prompt (CMD) on Windows. They also work in PowerShell and UNIX command lines similarly, but the break character needs to be changed to backtick (`` ` ``) in PowerShell, backslash (`` \ ``) in UNIX.
+The commands in this demo are written for the Anaconda Prompt (CMD) on Windows, with `^` at the end of a line to continue the command on the next line. In PowerShell the continuation character is a backtick (`` ` ``), and in UNIX shells a backslash (`` \ ``). Path separators are `\` on Windows and `/` elsewhere (Windows accepts `/` too).
 
 In this demo, we use the data in the [data](../data/) directory. It consists of georeferenced points `points_clc.geojson` that have a single value `corine`, corresponding to the CLC class in this point. This value could be any class from any source, for example field measurements etc.
 
 The raster `s2_2018_lataseno.tif` is a geotiff with 9 bands (B02–B08, B11, B12) from the Sentinel-2 summer 2018 mosaic by [Syke](https://paituli.csc.fi) (CC BY 4.0, contains modified Copernicus Sentinel data). It has the same coordinate system as the points, `EPSG:3067`, and pixels outside Finland are nodata (0).
 
 ![Source data](../docs/images/01_source_data.png)
+
+## Data requirements
+
+- **Points** (`sample_raster --points`): any format and CRS that GeoPandas reads, with a column for the class (or other target). They are reprojected to the CRS of the raster. The class labels are always treated as text, also when they are numbers, so `1, 10, 2` sort as text in reports.
+- **Raster**: all bands are features, in band order, and every raster given to `predict` must have the same bands in the same order as the one the model was trained on (`predict` checks the number of bands, and warns if the band descriptions differ). The bands should be named; `sample_raster --band_names` names them in the table if the file has no descriptions.
+- **CRS**: the raster needs a CRS. If it has none, `predict --assign_crs` sets one for the outputs.
+- **Nodata**: a pixel is nodata when *all* its bands are nodata. Points on such pixels and outside the raster are left out. The raster should declare its nodata value; if it does not, `predict --nodata` gives it. `sample_raster --dropna` drops one more value.
+- **Training table**: comma separated with a decimal point, the target in the first column and one column per feature, as `sample_raster` writes it. Other layouts are read with `--separator`, `--decimal`, `--target` and `--features`.
 
 
 ## 01. Sampling data from a raster:
@@ -24,10 +32,10 @@ The `sample_raster` command samples points from a raster, saving a chosen value 
 
 ```cmd
 point-eo sample_raster ^
-    --points data\\points_clc.geojson ^
-    --input_raster data\\s2_2018_lataseno.tif ^
+    --points data\points_clc.geojson ^
+    --input_raster data\s2_2018_lataseno.tif ^
     --target corine ^
-    --out_folder test_project\\samples
+    --out_folder test_project\samples
 ```
 
 This produces a table of form
@@ -65,9 +73,9 @@ The `analysis` -command fits a Random Forest to the data, and evaluates the mode
 
 ```cmd
 point-eo analysis ^
-    --input test_project\\samples\\s2_2018_lataseno__points_clc__corine.csv ^
+    --input test_project\samples\s2_2018_lataseno__points_clc__corine.csv ^
     --out_prefix demo_rf ^
-    --out_folder test_project\\analysis ^
+    --out_folder test_project\analysis ^
     --remove_classes_smaller_than 6
 ```
 
@@ -125,35 +133,35 @@ The `analysis` command reports the permutation importance of every feature. The 
 Neighbouring spectral bands are strongly correlated. A band can then get a low permutation importance because the model finds the same information in another band, and the selected set of features can change between runs.
 
 ```cmd
-point-eo feature_selection `
-    --input test_project\\samples\\s2_2018_lataseno__points_clc__corine.csv `
-    --out_prefix demo_ `
-    --out_folder test_project\\feature_selection `
-    --remove_classes_smaller_than 6 `
-    --sequential_feature_selector `
-    --n_features_to_select 5 `
-    --direction 'forward'
+point-eo feature_selection ^
+    --input test_project\samples\s2_2018_lataseno__points_clc__corine.csv ^
+    --out_prefix demo_ ^
+    --out_folder test_project\feature_selection ^
+    --remove_classes_smaller_than 6 ^
+    --sequential_feature_selector ^
+    --n_features_to_select 5 ^
+    --direction forward
 ```
 
-# 03. Raster classification
+## 03. Raster classification
 
 Classifying the entire raster is done with the `predict` command
 
 ```cmd
 point-eo predict ^
-    --model test_project\\analysis\\demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-13T10-51-44\\model.pkl ^
-    --input_raster data\\s2_2018_lataseno.tif ^
-    --out_folder test_project\\predictions
+    --model test_project\analysis\demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-13T10-51-44\model.pkl ^
+    --input_raster data\s2_2018_lataseno.tif ^
+    --out_folder test_project\predictions
 ```
 
 If you only need part of the raster, pass a geometry file to the `--extent` parameter. Only the pixels inside the geometry are classified, and the outputs are cropped to its bounds.
 
 ```cmd
 point-eo predict ^
-    --model test_project\\analysis\\demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-13T10-51-44\\model.pkl ^
-    --input_raster data\\s2_2018_lataseno.tif ^
-    --out_folder test_project\\predictions_extent ^
-    --extent data\\demo_extent.shp
+    --model test_project\analysis\demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-13T10-51-44\model.pkl ^
+    --input_raster data\s2_2018_lataseno.tif ^
+    --out_folder test_project\predictions_extent ^
+    --extent data\demo_extent.shp
 ```
 
 ## Outputs
@@ -210,8 +218,8 @@ and CLC class 32 (sparsely vegetated areas) looks like this:
 
 ```cmd
 point-eo postprocess_prediction ^
-    --input_raster test_project\\predictions\\s2_2018_lataseno__demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-13T10-51-44_C.tif ^
-    --out_folder test_project\\postprocess ^
+    --input_raster test_project\predictions\s2_2018_lataseno__demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-13T10-51-44_C.tif ^
+    --out_folder test_project\postprocess ^
     --class_table my_classes.csv
 ```
 
@@ -219,8 +227,8 @@ The class names are taken from the band names of the input. The bands can be ren
 
 ```cmd
 point-eo set_band_description ^
-    --input_raster test_project\\predictions\\s2_2018_lataseno__demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-13T10-51-44_C.tif ^
-    --label_map test_project\\analysis\\demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-13T10-51-44\\label_map.txt
+    --input_raster test_project\predictions\s2_2018_lataseno__demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-13T10-51-44_C.tif ^
+    --label_map test_project\analysis\demo_rf__s2_2018_lataseno__points_clc__corine__2023-10-13T10-51-44\label_map.txt
 ```
 
 Final classification with paletted values corresponding to the most probable class:

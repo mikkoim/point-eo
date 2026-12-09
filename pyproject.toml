@@ -11,21 +11,21 @@ requires-python = ">=3.10,<3.13"
 # installed reliably from PyPI; pixi installs them from conda-forge, see
 # [tool.pixi.dependencies].
 dependencies = [
-    "dask",
-    "geopandas",
-    "joblib",
-    "matplotlib",
-    "numpy",
-    "pandas",
-    "rasterio",
-    "rioxarray",
+    "geopandas>=0.14",
+    "joblib>=1.3",
+    "matplotlib>=3.8",
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "rasterio>=1.3.9",
     "scikit-learn>=1.5.2",
-    "scipy",
-    "seaborn",
-    "shapely",
-    "tqdm",
-    "xarray",
+    "seaborn>=0.13",
+    "shapely>=2.0",
+    "tqdm>=4.66",
 ]
+
+[project.optional-dependencies]
+# Used by docs/demo_notebook.ipynb only
+notebook = ["rioxarray", "xarray"]
 
 [project.scripts]
 point-eo = "point_eo.cli:main"
@@ -46,20 +46,18 @@ platforms = ["linux-64", "win-64", "osx-arm64"]
 # in [project], so keep the version limits of the two lists in sync.
 [tool.pixi.dependencies]
 python = "3.12.*"
-dask = "*"
 gdal = "*"
-geopandas = "*"
-joblib = "*"
-matplotlib = "*"
-numpy = "*"
-pandas = "*"
-rasterio = "*"
+geopandas = ">=0.14"
+joblib = ">=1.3"
+matplotlib = ">=3.8"
+numpy = ">=1.26"
+pandas = ">=2.1"
+rasterio = ">=1.3.9"
 rioxarray = "*"
 scikit-learn = ">=1.5.2"
-scipy = "*"
-seaborn = "*"
-shapely = "*"
-tqdm = "*"
+seaborn = ">=0.13"
+shapely = ">=2.0"
+tqdm = ">=4.66"
 xarray = "*"
 
 [tool.pixi.pypi-dependencies]

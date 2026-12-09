@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 The environment is managed with pixi; everything is configured in `pyproject.toml` and locked in `pixi.lock`. GDAL comes from conda-forge. The Python `osgeo` bindings are optional: only `postprocess.write_attribute_table` imports them, and it does nothing without them.
 
-Runtime dependencies are listed twice: `[project] dependencies` (for pip users, without GDAL) and `[tool.pixi.dependencies]` (conda-forge, takes precedence). Add new ones to both.
+Runtime dependencies are listed twice (with lower bounds, which are untested guesses; `rioxarray` and `xarray` are only the `notebook` extra in `[project]`, `dask` and `scipy` are not used): `[project] dependencies` (for pip users, without GDAL) and `[tool.pixi.dependencies]` (conda-forge, takes precedence). Add new ones to both.
 
 No dependency has an upper version limit; only Python has one (`<3.13`, not retested). Tests train their own models, so do not commit pickles.
 
@@ -26,7 +26,7 @@ pixi run pytest tests/test_predict.py::test_prediction_runs  # single test
 pixi run python benchmarks/benchmark_predict.py        # workers and tile sizes on the demo raster
 ```
 
-No linter or formatter is configured. CI (`.github/workflows/test.yml`) runs `pixi run test` on Linux and Windows.
+No linter or formatter is configured. CI (`.github/workflows/test.yml`) runs `pixi run test` on Linux and Windows, and a `wheel` job that pip installs the built wheel in a plain Python 3.12 and runs the fast tests on it.
 
 ## Tests
 
@@ -64,11 +64,11 @@ Permutation importance in `analysis` is always seeded with 42, not with `--rando
 
 ## Refactoring plans
 
-The library is being rewritten. `docs/plans/claude/` holds the analysis and plans; start from its `README.md`. `02-correctness-bugs.md` lists known bugs (IDs `B1`–`B35`). 0.1.1 fixed everything marked *now* plus B16, the `predict` rewrite (plan 03, for 0.2.0) fixed B9–B14, B19 and B35, and plan 04 steps 1–3 fixed B30–B32. Check it before assuming current behaviour is intended, and update it when a bug is fixed. Plan 04 step 4 (model bundle) is done. Plan 04 step 5 is done (logic moved out of the commands, `scripts/` renamed `cli/`). Step 6 is done (public API in `__init__.py`, notebook). `--target`/`--features` and spatial cross-validation are done. Next: plan 06 and the 0.2.0 release. TPOT has been removed. Decided: 0.x releases may break compatibility (1.0.0 timing is open); old `.pkl` models need not keep loading; from 0.2.0 all class labels are treated as strings, with numbered codes in the class raster; output formats may change with a warning that they differ from 0.1.0. All demo and test data can be replaced, but the demo keeps its area and CORINE points. The demo raster is the Syke 2018 mosaic in `EPSG:3067` with nodata 0 (zeros outside Finland). `../fingeo-dev` has fetchers for Finnish data; do not add it as a dependency. Other decisions in the plans' `README.md` are still open.
+The library is being rewritten. `docs/plans/claude/` holds the analysis and plans; start from its `README.md`. `02-correctness-bugs.md` lists known bugs (IDs `B1`–`B35`). 0.1.1 fixed everything marked *now* plus B16, the `predict` rewrite (plan 03, for 0.2.0) fixed B9–B14, B19 and B35, and plan 04 steps 1–3 fixed B30–B32. Check it before assuming current behaviour is intended, and update it when a bug is fixed. Plan 04 step 4 (model bundle) is done. Plan 04 step 5 is done (logic moved out of the commands, `scripts/` renamed `cli/`). Step 6 is done (public API in `__init__.py`, notebook). `--target`/`--features` and spatial cross-validation are done. Plan 06 is partly done (dependencies, CI wheel job, `demo.md` and `docs_fin.md` fixes). Left: the demo class table (blocked on the legend of the demo's CORINE codes, see plan 06), the README's pip instructions once the Windows wheel job passes, regenerating `docs/images` and `tests/data` outputs, and the 0.2.0 release. The Finnish guide `docs/docs_fin.md` is a short quick start linking to `demo.md`; the README keeps the `sykefi/point-eo` URL. TPOT has been removed. Decided: 0.x releases may break compatibility (1.0.0 timing is open); old `.pkl` models need not keep loading; from 0.2.0 all class labels are treated as strings, with numbered codes in the class raster; output formats may change with a warning that they differ from 0.1.0. All demo and test data can be replaced, but the demo keeps its area and CORINE points. The demo raster is the Syke 2018 mosaic in `EPSG:3067` with nodata 0 (zeros outside Finland). `../fingeo-dev` has fetchers for Finnish data; do not add it as a dependency. Other decisions in the plans' `README.md` are still open.
 
 ## Documentation and releases
 
-User-facing command docs are in `docs/demo.md` (plus `docs/docs_fin.md` in Finnish and a Python API notebook, `docs/demo_notebook.ipynb`, which calls `predict_array` and `predict_raster`; no Jupyter in the environment, so check it by executing its code cells). Release notes go in `changelog.md`, with the version in `pyproject.toml` only. The notebook imports from `point_eo` (the public API) and trains with the library. Work happens on `dev` and is merged to `main` by pull request.
+User-facing command docs are in `docs/demo.md` (plus `docs/docs_fin.md`, a short Finnish quick start, and a Python API notebook, `docs/demo_notebook.ipynb`, which calls `predict_array` and `predict_raster`; no Jupyter in the environment, so check it by executing its code cells). Release notes go in `changelog.md`, with the version in `pyproject.toml` only. The notebook imports from `point_eo` (the public API) and trains with the library. Work happens on `dev` and is merged to `main` by pull request.
 
 ## Other instructions
 
