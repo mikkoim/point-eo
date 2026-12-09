@@ -57,37 +57,30 @@ def main(args):
 
 
 def run(args):
-    import pandas as pd
-    from sklearn.ensemble import RandomForestClassifier
-    from sklearn.feature_selection import SequentialFeatureSelector
-    from sklearn.model_selection import cross_val_score
-
-    from point_eo.importance import permutation_scores
+    from point_eo import evaluation, training
+    from point_eo.importance import importance_ranking
+    from point_eo.selection import select_features
 
     table, _ = load_table(args)
-    feature_names = table.features.columns
+    feature_names = table.feature_names
     X = table.features.to_numpy()
     y = table.target.to_numpy()
 
-    model = RandomForestClassifier(random_state=args.random_seed)
-    logger.info("Fitting baseline Random Forest classifier with 5 cross validation folds")
-    scores = cross_val_score(model, X, y, cv=5, scoring="f1_weighted")
+    model = training.build_random_forest(random_state=args.random_seed)
+    logger.info("Cross-validating a baseline Random Forest classifier, 5 folds")
+    cv = training.cross_validate(
+        model, X, y, n_splits=5, random_state=args.random_seed, importance_repeats=10
+    )
+    metrics = evaluation.evaluate(cv)
     logger.info(
-        "%.2f f1_weighted with a standard deviation of %.2f",
-        scores.mean(),
-        scores.std(),
+        "%.2f f1_weighted with a standard deviation of %.2f over the folds",
+        metrics["fold_mean"]["f1_weighted"],
+        metrics["fold_std"]["f1_weighted"],
     )
 
-    model.fit(X, y)
-
-    # On the training data: biased, to be moved to held-out folds (plan 05)
-    importances = permutation_scores(model, X, y, random_state=args.random_seed)
-    results = pd.DataFrame(
-        {"feature": feature_names, "importance": importances.mean(axis=1)}
-    ).sort_values("importance", ascending=False)
     logger.info("REFERENCE PERMUTATION IMPORTANCE")
-    logger.info("Mean over 10 repetitions")
-    logger.info(results.to_string(index=False))
+    logger.info("Mean over 5 held-out folds and 10 repetitions")
+    logger.info(importance_ranking(cv.folds, feature_names).to_string(index=False))
 
     if args.sequential_feature_selector:
         logger.info("\n\n### SEQUENTIAL FEATURE SELECTION ###")
@@ -98,10 +91,14 @@ def run(args):
             args.direction,
         )
         logger.info("Fitting selector...")
-        selector = SequentialFeatureSelector(
-            model, direction=args.direction, n_features_to_select=n_features
+        selected = select_features(
+            model,
+            X,
+            y,
+            feature_names,
+            n_features=n_features,
+            direction=args.direction,
         )
-        selector.fit(X, y)
         logger.info("Selected features:")
-        for i, feature in enumerate(feature_names[selector.get_support()], start=1):
+        for i, feature in enumerate(selected, start=1):
             logger.info("%d\t%s", i, feature)

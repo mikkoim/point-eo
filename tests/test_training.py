@@ -230,7 +230,7 @@ def test_permutation_importance_of_every_feature(tmp_path, training_table):
 
     log = feature_selection(table, tmp_path)
 
-    ranking = log.split("Mean over 10 repetitions")[1].split("Saved")[0]
+    ranking = log.split("10 repetitions")[1].split("Saved")[0]
     features = [line.split()[0] for line in ranking.strip().splitlines()[1:]]
     assert sorted(features) == sorted(table.columns[1:])
     assert features[-1] == "noise"
@@ -261,3 +261,44 @@ def test_missing_label_raises(tmp_path, training_table, command):
 
     with pytest.raises(ValueError, match="target column"):
         command(table, tmp_path)
+
+
+def cross_validation(table, repeats=3):
+    from point_eo import training
+
+    X = table.iloc[:, 1:].to_numpy()
+    y = table["target"].astype(str).to_numpy()
+    model = training.build_random_forest(n_estimators=10, random_state=0)
+    return X, y, model, training.cross_validate(
+        model, X, y, n_splits=3, random_state=0, importance_repeats=repeats
+    )
+
+
+def test_importance_ranking_uses_held_out_folds(training_table):
+    from point_eo.importance import importance_frame, importance_ranking
+
+    noise = np.random.default_rng(0).random(len(training_table))
+    table = training_table.assign(noise=noise)
+    names = list(table.columns[1:])
+    *_, cv = cross_validation(table)
+
+    frame = importance_frame(cv.folds, names)
+    ranking = importance_ranking(cv.folds, names)
+
+    assert len(frame) == 3 * 3 * len(names)  # folds, repetitions, features
+    assert sorted(ranking["feature"]) == sorted(names)
+    assert ranking["feature"].iloc[-1] == "noise"
+    assert ranking["importance"].is_monotonic_decreasing
+
+
+def test_select_features(training_table):
+    from point_eo.selection import select_features
+
+    names = list(training_table.columns[1:])
+    X, y, model, _ = cross_validation(training_table, repeats=0)
+
+    selected = select_features(model, X, y, names, n_features=2)
+
+    assert len(selected) == 2
+    assert set(selected) <= set(names)
+    assert not hasattr(model, "classes_")  # the estimator is not fitted

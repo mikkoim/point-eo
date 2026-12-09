@@ -19,7 +19,9 @@ All commands:
 - Abbreviated arguments are not accepted.
 - scikit-learn has no upper version limit (before: below 1.6). The pixi environment has 1.9.1.
 - `--version` and help texts for every command and argument. `--help` starts faster.
-- Python modules `point_eo.tables`, `training`, `evaluation`, `plots` and `importance`.
+- Python modules `point_eo.tables`, `training`, `evaluation`, `plots`, `importance`, `selection` and `sampling` (`sample_raster`, `read_band_names`), and `postprocess.set_band_descriptions`. The command modules are in `point_eo.cli` (before `point_eo.scripts`) and are thin. `python -m point_eo.cli` still works.
+- `feature_selection` reports permutation importance on held-out folds (5-fold cross-validation, 10 repetitions), as `analysis` does. Before, it was computed on the data the forest was fitted on, which a forest nearly memorises, so the ranking was biased. The reported F1 comes from the same cross-validation.
+- `sample_raster` logs the number of dropped points; `--band_names` and `--rename_target` mismatches are `ValueError`s. `set_band_description` raises if the count of descriptions differs from the bands.
 - `predict` names the outputs of a `model.pkl` after its folder.
 - `analysis` saves a model bundle (`point_eo.model.ModelBundle`) in `model.pkl`: the classifier with its class names, feature names, class table, library versions and metadata. `predict` rejects a raster with the wrong number of bands naming the model's feature count, warns if the band descriptions differ from the feature names, and warns if scikit-learn or numpy differ from the versions that made the model. A pickled bare scikit-learn classifier still works.
 - New: `analysis --class_table`, which stores the codes and colours of the class raster in the model. `predict --class_table` overrides it.

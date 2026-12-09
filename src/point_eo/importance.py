@@ -2,6 +2,7 @@
 
 from contextlib import contextmanager
 
+import pandas as pd
 from sklearn.inspection import permutation_importance
 
 
@@ -37,3 +38,32 @@ def permutation_scores(
             scoring="f1_weighted",
         )
     return result.importances
+
+
+def importance_frame(folds, feature_names: list[str]) -> pd.DataFrame:
+    """Permutation importances of cross-validation folds as a long table.
+
+    Columns: repetition, variable (the feature), value, fold. Folds without
+    importances are skipped.
+    """
+    return pd.concat(
+        pd.DataFrame(fold.importances.T, columns=feature_names)
+        .rename_axis("repetition")
+        .reset_index()
+        .melt(id_vars="repetition")
+        .assign(fold=i)
+        for i, fold in enumerate(folds)
+        if fold.importances is not None
+    )
+
+
+def importance_ranking(folds, feature_names: list[str]) -> pd.DataFrame:
+    """Features by mean importance over the held-out folds and repetitions"""
+    frame = importance_frame(folds, feature_names)
+    ranking = frame.groupby("variable", sort=False)["value"].mean()
+    return (
+        ranking.rename("importance")
+        .rename_axis("feature")
+        .reset_index()
+        .sort_values("importance", ascending=False, ignore_index=True)
+    )

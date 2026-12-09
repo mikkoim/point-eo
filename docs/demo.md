@@ -111,7 +111,7 @@ See `point-eo analysis --help` for all parameters.
 
 ## 02.1 Feature selection (optional)
 
-The `analysis` command reports the permutation importance of every feature. The `feature_selection` command also offers Sequential Feature Selection, which uses the `SequentialFeatureSelector` class of `sklearn` for forward or backward selection. The results are printed and saved to a log file.
+The `analysis` command reports the permutation importance of every feature. The `feature_selection` command also offers Sequential Feature Selection, which uses the `SequentialFeatureSelector` class of `sklearn` for forward or backward selection. The results are printed and saved to a log file. The permutation importance is computed on held-out cross-validation folds.
 
 Neighbouring spectral bands are strongly correlated. A band can then get a low permutation importance because the model finds the same information in another band, and the selected set of features can change between runs.
 

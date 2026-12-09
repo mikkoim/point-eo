@@ -28,7 +28,7 @@ The outputs are uncalibrated (the demo documentation says so). Optionally wrap t
 
 ## Feature importance
 
-- `feature_selection.py:190-200` computes permutation importance on the data the forest was fitted on. A random forest nearly memorises it, so the ranking is biased. Compute it on held-out folds, sharing the code with `analysis`.
+- Done 2026-12-09: `feature_selection` computed permutation importance on the data the forest was fitted on. A random forest nearly memorises it, so the ranking was biased. It now uses held-out folds through `training.cross_validate`, sharing the code with `analysis`.
 - Neighbouring spectral bands are correlated, which lowers each one's permutation importance. Document it, and consider grouped permutation.
 - Done 2026-12-08: the logistic regression coefficients are removed. On the demo data only 44 of 99 kept their sign in 95 % of 100 bootstrap resamples (median absolute correlation between bands 0.75), and the regularisation chosen per class ranged from 0.0001 to 1300, so classes could not be compared.
 - `SequentialFeatureSelector` runs serially and is very slow with many features; add `n_jobs`.

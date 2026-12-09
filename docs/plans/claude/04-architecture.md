@@ -1,6 +1,9 @@
 # 04. Architecture
 
-## Status: steps 1–4 done (2026-12-08, 2026-12-09)
+## Status: steps 1–5 done (2026-12-08, 2026-12-09)
+
+- Step 5 (2026-12-09): `sampling.py` (`sample_raster` returns `SampledPoints`: points, target, bands, dropped; `.table` is the CSV), `selection.py` (`select_features`), `importance.importance_frame` and `importance_ranking`, and `postprocess.set_band_descriptions`. The commands only parse arguments, call these and write files. `scripts/` is now `cli/` with `cli.py` as `cli/__init__.py` and a `__main__.py`. `feature_selection` uses `training.cross_validate`, so its importance is on held-out folds (plan 05).
+- Left for step 6: public API in `__init__.py`, `__version__` from `importlib.metadata`, the notebook. `sample_raster` still reads the points with `geopandas` and writes both outputs in the command; a GeoPackage/GeoParquet output is open.
 
 - Step 4 (2026-12-09): `model.py` with `ModelBundle`, pickled as `model.pkl` by `analysis`. Fields: `estimator`, `classes`, `feature_names`, `class_table`, `versions`, `metadata`, `format`. `load_model` wraps a bare pickled or in-memory classifier (no feature names), so notebooks and tests can still pass an estimator. `predict_raster` raises on a wrong band count, warns if band descriptions differ from `feature_names` (not for the default `band0…` names or an undescribed raster) and warns on a scikit-learn or numpy version mismatch (a warning, not an error: the pickle may still work). `analysis --class_table` stores the code and colour table; `predict --class_table` overrides it.
 - Decided, not in the bundle: `nodata`, because nothing records it (`sample_raster` does not write it to the CSV). Add it when it has a source. Pickle stays the format; `skops` is open.
@@ -8,7 +11,6 @@
 - Commands register with `set_defaults(func=...)` and import heavy libraries in the function. `--help` went from 1.8 s to 0.6 s.
 - Old spellings are rewritten in `cli.rename_deprecated` before parsing, from `ALIASES` in the command module, so they do not appear in `--help`.
 - `tables.py`, `training.py`, `evaluation.py`, `plots.py` and `importance.py` (permutation importance only).
-- `scripts/` is not yet renamed to `cli/`: do it when `sample_raster` and `feature_selection` are thin (step 5).
 - `analysis` writes a run folder. `predict` names the outputs of a `model.pkl` after that folder.
 - Not done from "Training table": `--target` and `--features`. They are needed for spatial cross-validation.
 - Not done: `__version__` from `importlib.metadata`.
@@ -93,5 +95,5 @@ Replace repeated `{prefix}__{input}__{timestamp}_*` names with one run directory
 2. `tables.py` and logging setup, removing the duplication in the three training commands.
 3. Split `analysis` into `training`, `evaluation`, `plots`.
 4. `model.py`, then make `predict` use it (with plan 03).
-5. Move `sample_raster`, post-processing and feature selection.
+5. Move `sample_raster`, post-processing and feature selection. Done.
 6. Public API in `__init__.py`; update the notebook.

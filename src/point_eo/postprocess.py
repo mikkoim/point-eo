@@ -282,6 +282,17 @@ def read_label_map(path: str | Path, band_count: int) -> list[str]:
     return labels
 
 
+def set_band_descriptions(filepath: str | Path, bands: list[str]) -> None:
+    """Names the bands of a raster, in order. A COG stays a valid GeoTIFF"""
+    with rio.open(filepath, "r+", IGNORE_COG_LAYOUT_BREAK="YES") as ds:
+        if len(bands) != ds.count:
+            raise ValueError(
+                f"{len(bands)} descriptions for {ds.count} bands in {filepath}"
+            )
+        for band, description in enumerate(bands, start=1):
+            ds.set_band_description(band, description)
+
+
 def check_probability_raster(src, path) -> int:
     """Bit depth of a probability raster written by predict"""
     bits = {"uint8": 8, "uint16": 16}.get(src.dtypes[0])

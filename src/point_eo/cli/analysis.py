@@ -124,6 +124,7 @@ def run(args, run_dir: Path, timestamp: str):
     import pandas as pd
 
     from point_eo import evaluation, plots, training
+    from point_eo.importance import importance_frame
     from point_eo.model import ModelBundle, current_versions
     from point_eo.postprocess import class_entries, read_class_table
 
@@ -179,14 +180,7 @@ def run(args, run_dir: Path, timestamp: str):
     )
 
     if not args.no_permutation_importance:
-        importances = pd.concat(
-            pd.DataFrame(fold.importances.T, columns=table.feature_names)
-            .rename_axis("repetition")
-            .reset_index()
-            .melt(id_vars="repetition")
-            .assign(fold=i)
-            for i, fold in enumerate(cv.folds)
-        )
+        importances = importance_frame(cv.folds, table.feature_names)
         plots.importance_figure(importances, title=title).savefig(
             run_dir / "permutation_importance.png"
         )
