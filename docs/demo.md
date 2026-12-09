@@ -10,9 +10,19 @@ pixi shell
 
 The commands in this demo are written for the Anaconda Prompt (CMD) on Windows, with `^` at the end of a line to continue the command on the next line. In PowerShell the continuation character is a backtick (`` ` ``), and in UNIX shells a backslash (`` \ ``). Path separators are `\` on Windows and `/` elsewhere (Windows accepts `/` too).
 
-In this demo, we use the data in the [data](../data/) directory. It consists of georeferenced points `points_clc.geojson` that have a single value `corine`: the value of the [Finnish CORINE Land Cover 2018 20 m raster](https://ckan.ymparisto.fi/en/dataset/corine-maanpeite-2018) (Syke, CC BY 4.0) at the point. These are the raster's own codes (1-49, with Finnish subclasses), not the 3-digit CLC codes: for example `23` is broad-leaved forest on mineral soil, `32` moors and heathland, `43` peatbogs and `48` lakes. The value could be any class from any source, for example field measurements etc.
+In this demo, we use the data in the [data](../data/) directory (the raster is downloaded first, see below). It consists of georeferenced points `points_clc.geojson` that have a single value `corine`: the value of the [Finnish CORINE Land Cover 2018 20 m raster](https://ckan.ymparisto.fi/en/dataset/corine-maanpeite-2018) (Syke, CC BY 4.0) at the point. These are the raster's own codes (1-49, with Finnish subclasses), not the 3-digit CLC codes: for example `23` is broad-leaved forest on mineral soil, `32` moors and heathland, `43` peatbogs and `48` lakes. The value could be any class from any source, for example field measurements etc.
 
-The raster `s2_2018_lataseno.tif` is a geotiff with 9 bands (B02–B08, B11, B12) from the Sentinel-2 summer 2018 mosaic by [Syke](https://paituli.csc.fi) (CC BY 4.0, contains modified Copernicus Sentinel data). It has the same coordinate system as the points, `EPSG:3067`, and pixels outside Finland are nodata (0).
+The raster `s2_2018_lataseno.tif` is a geotiff with 9 bands (B02–B08, B11, B12) from the Sentinel-2 summer 2018 mosaic by [Syke](https://paituli.csc.fi) (CC BY 4.0, contains modified Copernicus Sentinel data). It has the same coordinate system as the points, `EPSG:3067`, and declares 0 as nodata (no pixel of the demo area has it). The raster (44 MB) is not stored in the repository: it is downloaded from the service, only the window of the demo area, by [`data/make_demo_raster.py`](../data/make_demo_raster.py).
+
+### Getting the demo raster
+
+Run this once in the repository folder, with the environment activated and a network connection:
+
+```cmd
+pixi run demo-data
+```
+
+or `python data/make_demo_raster.py` in any environment with `point-eo` installed. It writes `data/s2_2018_lataseno.tif`, leaves an existing file alone, and replaces it with `--overwrite`. `pixi run test` runs it before the tests, and the tests that use the raster are skipped when it is missing.
 
 ![Source data](../docs/images/01_source_data.png)
 
@@ -76,8 +86,11 @@ point-eo analysis ^
     --input test_project\samples\s2_2018_lataseno__points_clc__corine.csv ^
     --out_prefix demo_rf ^
     --out_folder test_project\analysis ^
-    --remove_classes_smaller_than 6
+    --remove_classes_smaller_than 6 ^
+    --class_table data\demo_classes.csv
 ```
+
+`data\demo_classes.csv` gives the classes their Corine names and colours in the class raster (see [Class codes](#class-codes)).
 
 The table is read as written by `sample_raster`: comma separated, with a decimal point, the target in the first column and the features after it. For other tables, set `--separator` and `--decimal`, for example `--separator ";" --decimal ","`. If the target is not the first column, or only some columns are features, name them with `--target class` and `--features band0,band1,band2` (the features in the band order of the raster).
 
@@ -184,17 +197,24 @@ A pixel is nodata when all its bands are nodata. If the raster does not declare 
 
 ## Class codes
 
-A pixel of `_S.tif` holds a number. By default the classes are numbered from 1 in sorted order, so in the demo `1` is class `23`. The names are stored in the file and in `_classes.csv`.
+A pixel of `_S.tif` holds a number. By default the classes are numbered from 1 in sorted order, so without a class table `1` is class `23` in the demo. The names are stored in the file and in `_classes.csv`.
 
-To choose the numbers and colours yourself, and to keep them the same between models, give a comma separated file with `--class_table`, either to `analysis` (it is stored in the model) or to `predict` (it overrides the model's). The `name` column holds the class labels of your training data. The `color` column is optional.
+To choose the numbers, names and colours yourself, and to keep them the same between models, give a comma separated file with `--class_table`, either to `analysis` (it is stored in the model) or to `predict` (it overrides the model's). The columns are:
+
+- `code`: the value of the class in `_S.tif`, 0 to 65534
+- `name`: the class label of your training data, which the model knows the class by
+- `label`: the name shown in `_S.tif`, `_classes.csv` and the QGIS style. Optional, the default is `name`
+- `color`: `#rrggbb`. Optional, the default is a palette
+
+The demo table, `data/demo_classes.csv`, keeps the Corine values as codes and shows the official English names of the [Finnish Corine 2018 raster](https://ckan.ymparisto.fi/en/dataset/corine-maanpeite-2018) (the colours are our choice):
 
 ```
-code,name,color
-23,23,#80ff00
-24,24,#00a600
+code,name,label,color
+23,23,Broad-leaved forest on mineral soil,#80ff00
+25,25,Coniferous forest on mineral soil,#00a600
 ```
 
-Every class of the model must be in the table.
+Every class of the model must be in the table, and the `_classes.csv` that `predict` writes can be used as a table.
 
 ## Large rasters
 
@@ -210,7 +230,7 @@ The probabilities are the (uncalibrated) class probabilities of the classifier. 
 
 and class 32 (moors and heathland) looks like this:
 
-![clc_32](../docs/images/05_32_sparsely_vegetated.png)
+![clc_32](../docs/images/05_32_moors_and_heathland.png)
 
 ## Postprocessing
 

@@ -16,6 +16,13 @@ pixi install
 pixi shell
 ```
 
+Demorasteri ei ole repositoriossa. Lataa se kerran (noin 44 Mt, tarvitaan
+verkkoyhteys; ladataan vain demoalueen ikkuna Paitulin palvelusta):
+
+```
+pixi run demo-data
+```
+
 ## Työnkulku
 
 Komennot on kirjoitettu Windowsin komentokehotteelle (rivinvaihtomerkki `^`;

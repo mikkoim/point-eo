@@ -1,4 +1,4 @@
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-09)
 
 `predict` has been rewritten. **Its command line and outputs differ from 0.1.x**, and so do the outputs of `postprocess_prediction`. **Retrain your models**: scikit-learn is upgraded, and a `.pkl` file is only reliable with the version that saved it. The training commands have new defaults and `analysis` a new output layout, and **TPOT and the logistic regression coefficients are removed**.
 
@@ -28,7 +28,7 @@ All commands:
 - `sample_raster` logs the number of dropped points; `--band_names` and `--rename_target` mismatches are `ValueError`s. `set_band_description` raises if the count of descriptions differs from the bands.
 - `predict` names the outputs of a `model.pkl` after its folder.
 - `analysis` saves a model bundle (`point_eo.model.ModelBundle`) in `model.pkl`: the classifier with its class names, feature names, class table, library versions and metadata. `predict` rejects a raster with the wrong number of bands naming the model's feature count, warns if the band descriptions differ from the feature names, and warns if scikit-learn or numpy differ from the versions that made the model. A pickled bare scikit-learn classifier still works.
-- New: `analysis --class_table`, which stores the codes and colours of the class raster in the model. `predict --class_table` overrides it.
+- New: `analysis --class_table`, which stores the codes, names and colours of the class raster in the model. `predict --class_table` and `postprocess_prediction --class_table` override it. The CSV has the columns `code,name[,label][,color]`: `name` is the class label of the training data and `label` the name shown in `_S.tif` (colour table tag, raster attribute table), `_classes.csv` and `_S.qml`. Without `label` the name is shown. `_classes.csv` now has the columns `code,name,label,color` and can be used as a class table.
 
 Command line of `predict` and post-processing:
 
@@ -56,6 +56,13 @@ Other changes:
 - Python functions `point_eo.inference.predict_array` and `predict_raster`, replacing `create_cell_grid`, `calculate` and `merge_folder`.
 - `analysis` and `feature_selection` treat all class labels as strings. Numbers are therefore sorted as text (`1, 10, 2`) in reports and in the label map. A missing target value is an error.
 - No command requires the GDAL Python bindings.
+
+Project and demo:
+
+- `pip install` works without conda: the README installs with pip first, and pixi or conda only to get the optional GDAL Python bindings.
+- The demo raster `data/s2_2018_lataseno.tif` is no longer in the repository (it is in `.gitignore`). `pixi run demo-data` (or `python data/make_demo_raster.py`) downloads the window of the demo area from the Paituli STAC service (44 MB, once). `pixi run test` does this first, and the tests that need the raster are skipped without it. The raster has data in the whole area: before, the lower left corner (5 % of the pixels, outside Finland) was zeroed and nodata; nothing else changed, and no demo point is in the corner.
+- The `corine` values of the demo points are the values of the Finnish 20 m Corine 2018 raster, not the 3-digit CLC codes (for example 23 is broad-leaved forest on mineral soil, 32 moors and heathland, 43 peatbogs, 48 water bodies). `data/demo_classes.csv` is a class table with their English names and colours, used in `demo.md`. The guide's earlier statement that 32 is sparsely vegetated was wrong.
+- The figures of `demo.md` are drawn again from the new outputs by `docs/make_figures.py` (matplotlib, not QGIS). `05_32_sparsely_vegetated.png` is now `05_32_moors_and_heathland.png`.
 
 ## 0.1.1
 

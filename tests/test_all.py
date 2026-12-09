@@ -16,10 +16,16 @@ from point_eo.cli import (
     set_band_description,
 )
 
-pytestmark = pytest.mark.slow
-
 ROOT = Path(__file__).parent.parent
 DEMO_RASTER = str(ROOT / "data/s2_2018_lataseno.tif")
+
+pytestmark = [
+    pytest.mark.slow,
+    pytest.mark.skipif(
+        not Path(DEMO_RASTER).exists(),
+        reason="no demo raster: run `pixi run demo-data` (or python data/make_demo_raster.py)",
+    ),
+]
 TABLE = str(ROOT / "tests/data/analysis/s2_2018_lataseno__points_clc__corine.csv")
 
 

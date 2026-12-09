@@ -88,6 +88,8 @@ def main():
     parser.add_argument("--striped", action="store_true", help="use a striped copy")
     parser.add_argument("--run_once", help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if not args.raster.exists():
+        parser.error(f"{args.raster} does not exist: run `pixi run demo-data` for the demo raster")
     if args.run_once:
         return run_once(json.loads(args.run_once))
 

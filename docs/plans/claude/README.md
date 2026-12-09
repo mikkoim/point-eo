@@ -13,7 +13,8 @@ Analysis of the `dev` branch at `e957f20`, 2026-12-08.
 - **0.2.0, continued (2026-12-09):** `--target`/`--features`, `--cv spatial_blocks|group` and `sample_raster --coords` (plans 04–05).
 - **0.2.0, continued (2026-12-09):** plan 06: unused dependencies removed, lower bounds, CI wheel job, `demo.md` fixes and data requirements, `docs_fin.md` shortened.
 - **0.2.0, continued (2026-12-09):** CI passes on Linux and Windows at `22658af` including the wheel job; the README installs with plain `pip`; the demo's CORINE legend is verified (Finnish 20 m raster values).
-- **Next:** the demo class table (display names: open), the raster recreation script (corner mask: open), regenerated images and test data, and the 0.2.0 release.
+- **0.2.0, continued (2026-12-09):** class table `label` column and `data/demo_classes.csv`, `data/make_demo_raster.py` and the unmasked demo raster, regenerated figures (`docs/make_figures.py`), version 0.2.0 and the changelog. The notebook's code cells run.
+- **Next:** merge `dev` into `main` by pull request and tag 0.2.0; test the commands of the guide in CI (plan 06).
 
 ## Summary
 

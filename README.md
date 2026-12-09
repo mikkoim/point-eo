@@ -9,7 +9,7 @@ Features:
 - Model performance metrics
 - Prediction on large rasters
 
-See the [demo](docs/demo.md) for more details on features and a guide on running point-eo on the command line.
+See the [demo](docs/demo.md) for more details on features and a guide on running point-eo on the command line. The demo raster is downloaded with `pixi run demo-data` (see [Getting the demo raster](docs/demo.md#getting-the-demo-raster)).
 See the [demo notebook](docs/demo_notebook.ipynb) for a demo of the Python API.
 
 ## Overview

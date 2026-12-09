@@ -1,6 +1,6 @@
 [project]
 name = "point-eo"
-version = "0.1.1"
+version = "0.2.0"
 description = "Python library and CLI for training machine learning models on point-based EO data and large rasters."
 readme = "README.md"
 license = "Apache-2.0"
@@ -67,7 +67,8 @@ point-eo = { path = ".", editable = true }
 default = ["dev"]
 
 [tool.pixi.tasks]
-test = "pytest tests"
+demo-data = "python data/make_demo_raster.py"
+test = { cmd = "pytest tests", depends-on = ["demo-data"] }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
