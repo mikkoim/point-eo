@@ -7,7 +7,6 @@ when all its bands are nodata.
 import hashlib
 import json
 import logging
-import os
 import shutil
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -86,9 +85,14 @@ def predict_array(
     return proba
 
 
+def make_window(col_off: int, row_off: int, width: int, height: int) -> Window:
+    # rasterio has no type stubs, so the checker cannot see the arguments of Window
+    return Window(col_off, row_off, width, height)  # ty: ignore[too-many-positional-arguments]
+
+
 def tile_windows(width: int, height: int, tile_size: int) -> list[Window]:
     return [
-        Window(col, row, min(tile_size, width - col), min(tile_size, height - row))
+        make_window(col, row, min(tile_size, width - col), min(tile_size, height - row))
         for row in range(0, height, tile_size)
         for col in range(0, width, tile_size)
     ]
@@ -121,14 +125,14 @@ def extent_window(geometry, transform, width: int, height: int) -> Window | None
     """The part of the raster with pixel centres within the bounds of geometry"""
     minx, miny, maxx, maxy = geometry.bounds
     corners = [~transform * (x, y) for x in (minx, maxx) for y in (miny, maxy)]
-    cols, rows = zip(*corners)
+    cols, rows = zip(*corners, strict=True)
     col0 = max(int(np.ceil(min(cols) - 0.5)), 0)
     row0 = max(int(np.ceil(min(rows) - 0.5)), 0)
     col1 = min(int(np.floor(max(cols) - 0.5)) + 1, width)
     row1 = min(int(np.floor(max(rows) - 0.5)) + 1, height)
     if col1 <= col0 or row1 <= row0:
         return None
-    return Window(col0, row0, col1 - col0, row1 - row0)
+    return make_window(col0, row0, col1 - col0, row1 - row0)
 
 
 def window_polygon(window: Window, transform) -> shapely.Polygon:
@@ -155,7 +159,7 @@ def write_atomically(
     with rio.open(temporary, "w", **product.profile(grid)) as dst:
         product.describe(dst)
         dst.write(data)
-    os.replace(temporary, path)
+    Path(temporary).replace(path)
 
 
 def merge_tiles(
@@ -211,7 +215,8 @@ def prepare_tiles_dir(
         )
         if changed:
             raise FileExistsError(
-                f"{tiles_dir} holds tiles of a run with a different {', '.join(changed)}. "
+                f"{tiles_dir} holds tiles of a run with a different "
+                f"{', '.join(changed)}. "
                 "Use overwrite (--overwrite) to start again, or another output folder"
             )
         logger.info("Resuming from %s", tiles_dir)
@@ -318,8 +323,8 @@ def predict_raster(
         extent: path or GeoDataFrame, only pixels with their centre inside are
             classified and the output is cropped to its bounds
         outputs: which of "proba", "class" and "confidence" to write
-        class_table: CSV with the columns code,name[,label][,color] for the class raster,
-            instead of the table of the model. Without either, classes are
+        class_table: CSV with the columns code,name[,label][,color] for the class
+            raster, instead of the table of the model. Without either, classes are
             numbered from 1
         tile_size: side of the tiles in pixels, chosen from workers and memory_mb
             if not given
@@ -360,23 +365,22 @@ def predict_raster(
         name = Path(input_path).stem
         if isinstance(model, (str, Path)):
             name = f"{name}__{model_name(model)}"
-    model, model_hash = load_model(model)
-    classes = model.classes
-    if class_table is None:
-        class_table = model.class_table
+    bundle, model_hash = load_model(model)
+    classes = bundle.classes
+    table = bundle.class_table if class_table is None else class_table
     out_dir = Path(output_dir)
     tiles_dir = out_dir / f"{name}_tiles"
 
     products = {
         "proba": probability_product("C", classes, bit_depth),
-        "class": class_product(class_entries(classes, class_table)),
+        "class": class_product(class_entries(classes, table)),
         "confidence": probability_product("M", ["confidence"], bit_depth),
     }
     products = {key: products[key] for key in OUTPUTS if key in outputs}
     out_paths = {key: out_dir / f"{name}_{p.suffix}.tif" for key, p in products.items()}
 
     with rio.open(input_path) as src:
-        model.check_bands(src.count, src.descriptions)
+        bundle.check_bands(src.count, src.descriptions)
         crs = src.crs
         if assign_crs is not None:
             if crs is not None:
@@ -386,7 +390,7 @@ def predict_raster(
             logger.warning("%s has no CRS, and neither will the outputs", input_path)
 
         geometry = None
-        crop = Window(0, 0, src.width, src.height)
+        crop = make_window(0, 0, src.width, src.height)
         if extent is not None:
             geometry = read_extent(extent, crs)
             crop = extent_window(geometry, src.transform, src.width, src.height)
@@ -455,7 +459,7 @@ def predict_raster(
     with per_thread_dataset(input_path) as dataset:
 
         def classify(window: Window) -> None:
-            source = Window(
+            source = make_window(
                 crop.col_off + window.col_off,
                 crop.row_off + window.row_off,
                 window.width,
@@ -472,7 +476,7 @@ def predict_raster(
                 )
             if not valid.any():
                 return
-            proba = predict_array(model, data, valid)
+            proba = predict_array(bundle, data, valid)
             arrays = {}
             if "proba" in products:
                 arrays["proba"] = quantize(proba, bit_depth)
@@ -490,7 +494,7 @@ def predict_raster(
         # With a single thread the model can use its own parallelism.
         # `map` cancels the remaining tiles if one of them fails
         pool_size = max(1, min(workers, len(todo)))
-        n_jobs = single_threaded(model.estimator) if pool_size > 1 else nullcontext()
+        n_jobs = single_threaded(bundle.estimator) if pool_size > 1 else nullcontext()
         with n_jobs, ThreadPoolExecutor(pool_size) as pool:
             for _ in tqdm(
                 pool.map(classify, todo),
@@ -513,10 +517,10 @@ def predict_raster(
         write_class_files(
             out_paths["class"],
             out_dir / f"{name}_classes.csv",
-            products["class"].classes,
+            products["class"].entries,
         )
 
     if not keep_tiles:
         remove_tiles(tiles_dir)
-        tiles_dir = None
+        return PredictionResult(out_paths, None)
     return PredictionResult(out_paths, tiles_dir)

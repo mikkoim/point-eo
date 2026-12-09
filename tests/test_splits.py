@@ -5,8 +5,8 @@ import json
 import numpy as np
 import pandas as pd
 import pytest
-
 from conftest import BANDS, TRANSFORM, pixel_points, run_cli
+
 from point_eo import tables, training
 from point_eo.model import load_model
 
@@ -64,13 +64,13 @@ def test_read_table_default_is_first_column_target(tmp_path, training_table):
 
 
 def test_read_table_target_and_extra(tmp_path, located_table):
-    reordered = located_table[BAND_COLUMNS + ["x", "y", "group", "target"]]
+    reordered = located_table[[*BAND_COLUMNS, "x", "y", "group", "target"]]
 
     table = tables.read_table(
         csv_of(reordered, tmp_path), target="target", extra=["x", "y"]
     )
 
-    assert table.feature_names == BAND_COLUMNS + ["group"]
+    assert table.feature_names == [*BAND_COLUMNS, "group"]
     assert list(table.extra.columns) == ["x", "y"]
 
 
@@ -197,7 +197,7 @@ def test_analysis_spatial_blocks_excludes_coordinates(tmp_path, located_table):
 
 def test_analysis_group_column(tmp_path, located_table):
     folder = analysis(
-        located_table[["target"] + BAND_COLUMNS + ["group"]],
+        located_table[["target", *BAND_COLUMNS, "group"]],
         tmp_path,
         "--cv",
         "group",
@@ -299,7 +299,7 @@ def test_sample_raster_coords(tmp_path, raster_path, sample_pixels):
     (csv,) = out.glob("*.csv")
     df = pd.read_csv(csv)
 
-    assert list(df.columns) == ["target"] + BAND_COLUMNS + ["x", "y"]
+    assert list(df.columns) == ["target", *BAND_COLUMNS, "x", "y"]
     rows, cols = np.array(sample_pixels).T
     x, y = TRANSFORM * (cols + 0.5, rows + 0.5)
     np.testing.assert_allclose(df["x"], x[df.index], atol=0.01)
@@ -323,4 +323,4 @@ def test_sample_raster_without_coords_has_no_xy(tmp_path, raster_path, sample_pi
     )
     (csv,) = (tmp_path / "out").glob("*.csv")
 
-    assert list(pd.read_csv(csv).columns) == ["target"] + BAND_COLUMNS
+    assert list(pd.read_csv(csv).columns) == ["target", *BAND_COLUMNS]

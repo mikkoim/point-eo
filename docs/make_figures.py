@@ -18,10 +18,10 @@ import geopandas as gpd
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-import rasterio as rio  # noqa: E402
-from matplotlib.patches import Patch  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+import rasterio as rio
+from matplotlib.patches import Patch
 
 ROOT = Path(__file__).parent.parent
 STEP = 3  # the maps are drawn at a third of the resolution of the raster
@@ -81,7 +81,7 @@ def class_map(classes: Path, out: Path) -> None:
         colormap = src.colormap(1)
         labels = {int(k): v for k, v in json.loads(src.tags(1)["CLASS_NAMES"]).items()}
         nodata = src.nodata
-    rgb = np.zeros(data.shape + (3,), dtype="uint8") + 255
+    rgb = np.zeros((*data.shape, 3), dtype="uint8") + 255
     for code in labels:
         rgb[data == code] = colormap[code][:3]
     rgb[data == nodata] = 255

@@ -36,7 +36,7 @@ def class_scores(y_true, y_pred, classes: list[str]) -> dict[str, dict]:
             "f1": float(f1),
             "support": int(support),
         }
-        for name, precision, recall, f1, support in zip(classes, *values)
+        for name, precision, recall, f1, support in zip(classes, *values, strict=True)
     }
 
 

@@ -109,7 +109,7 @@ def cross_validate(
             splitter = StratifiedGroupKFold(
                 n_splits=n_splits, shuffle=True, random_state=random_state
             )
-        for name, count in zip(classes, counts):
+        for name, count in zip(classes, counts, strict=True):
             if count < n_splits:
                 logger.warning(
                     "Class %s has %d samples, fewer than the %d folds",

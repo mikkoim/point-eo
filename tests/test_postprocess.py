@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
 import rasterio as rio
-
 from conftest import run_cli, write_raster
+
 from point_eo.postprocess import class_colors
 
 LABELS = ["11", "22", "33"]

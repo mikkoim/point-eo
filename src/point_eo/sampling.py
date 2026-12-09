@@ -24,7 +24,7 @@ class SampledPoints:
     def table(self) -> pd.DataFrame:
         """The training table: the target first, then the bands, then x and y if
         the coordinates were asked for"""
-        table = pd.DataFrame(self.points[[self.target] + self.bands])
+        table = pd.DataFrame(self.points[[self.target, *self.bands]])
         if self.coords is not None:
             table = pd.concat([table, self.coords], axis=1)
         return table
@@ -32,7 +32,7 @@ class SampledPoints:
 
 def read_band_names(path: str | Path) -> list[str]:
     """Reads band names, one per line"""
-    with open(path, encoding="utf-8") as f:
+    with Path(path).open(encoding="utf-8") as f:
         return [line.strip() for line in f.read().splitlines()]
 
 
@@ -50,7 +50,7 @@ def sample_points(gdf: gpd.GeoDataFrame, src) -> tuple[np.ndarray, np.ndarray]:
 
     values = np.empty((len(gdf), src.count), dtype=src.dtypes[0])
     has_data = np.zeros(len(gdf), dtype=bool)
-    samples = src.sample(zip(points.x, points.y), masked=True)
+    samples = src.sample(zip(points.x, points.y, strict=True), masked=True)
     for i, sample in enumerate(samples):
         values[i] = sample.data
         has_data[i] = not np.ma.getmaskarray(sample).all()
@@ -105,14 +105,14 @@ def sample_raster(
         gdf = gdf.rename({target: rename_target}, axis=1)
         target = rename_target
 
-    if coords and {"x", "y"} & set(bands + [target]):
+    if coords and {"x", "y"} & set([*bands, target]):
         raise ValueError(
             "coords adds the columns x and y, but a band or the target is named x or y"
         )
     gdf[bands] = values
 
     # The same rows go to both outputs
-    keep = has_data & gdf[[target] + bands].notna().all(axis=1).to_numpy()
+    keep = has_data & gdf[[target, *bands]].notna().all(axis=1).to_numpy()
     if dropna is not None:
         keep &= ~(values == dropna).all(axis=1)
     if not keep.any():
@@ -134,7 +134,7 @@ def sample_raster(
         dropped=dropped,
         coords=(
             pd.DataFrame({"x": xy.x, "y": xy.y}).loc[keep].reset_index(drop=True)
-            if coords
+            if xy is not None
             else None
         ),
     )

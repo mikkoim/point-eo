@@ -135,4 +135,4 @@ def sample_pixels(valid):
     """(row, col) of points on valid pixels"""
     pixels = [(r, c) for r in range(2, HEIGHT, 7) for c in range(1, WIDTH, 9)]
     pixels = [p for p in pixels if valid[p]]
-    return pixels + [(30, 40)]
+    return [*pixels, (30, 40)]

@@ -41,4 +41,4 @@ def test_public_names_are_the_library_objects():
 
 def test_unknown_name_raises_attribute_error():
     with pytest.raises(AttributeError, match="no_such_name"):
-        point_eo.no_such_name
+        _ = point_eo.no_such_name

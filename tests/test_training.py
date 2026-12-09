@@ -3,11 +3,11 @@ import json
 import numpy as np
 import pandas as pd
 import pytest
-
 from conftest import CLASSES, run_cli
+
 from point_eo.model import load_model
 
-NAMES = dict(zip(CLASSES, ["water", "birch forest", "mire"]))
+NAMES = dict(zip(CLASSES, ["water", "birch forest", "mire"], strict=True))
 
 
 def run_dir(out_folder):

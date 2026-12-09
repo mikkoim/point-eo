@@ -6,8 +6,8 @@ import pickle
 import numpy as np
 import pytest
 import rasterio as rio
-
 from conftest import BANDS, CLASSES, run_cli, write_raster
+
 from point_eo import model as model_module
 from point_eo.inference import predict_array, predict_raster
 from point_eo.model import ModelBundle, load_model, model_name

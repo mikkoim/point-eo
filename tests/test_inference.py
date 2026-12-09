@@ -7,9 +7,9 @@ import numpy as np
 import pytest
 import rasterio as rio
 import shapely
+from conftest import BANDS, CLASSES, CRS, HEIGHT, TRANSFORM, WIDTH, write_raster
 from sklearn.base import clone
 
-from conftest import BANDS, CLASSES, CRS, HEIGHT, TRANSFORM, WIDTH, write_raster
 from point_eo import inference
 from point_eo.inference import predict_array, predict_raster, valid_mask
 from point_eo.postprocess import quantize

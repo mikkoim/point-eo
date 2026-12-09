@@ -9,9 +9,9 @@ import xml.etree.ElementTree as ET
 import numpy as np
 import pytest
 import rasterio as rio
+from conftest import CLASSES
 from sklearn.ensemble import RandomForestClassifier
 
-from conftest import CLASSES
 from point_eo.inference import predict_array, predict_raster
 from point_eo.postprocess import class_entries, postprocess_raster
 
@@ -63,7 +63,7 @@ def test_class_table(tmp_path):
 
     assert birch == (23, "birch", (0, 255, 0), "birch")
     assert (water.code, water.name, water.label) == (41, "water", "water")
-    with pytest.raises(ValueError, match="missing.*spruce"):
+    with pytest.raises(ValueError, match=r"missing.*spruce"):
         class_entries(["birch", "spruce"], table)
 
 
@@ -118,7 +118,7 @@ def test_names_are_stored_with_the_classes(prediction):
     assert len({colormap[code] for code in expected}) == len(expected)
     assert attribute_table(path) == expected
 
-    with open(path.parent / "synth_classes.csv") as f:
+    with (path.parent / "synth_classes.csv").open() as f:
         assert {int(row["code"]): row["name"] for row in csv.DictReader(f)} == expected
     palette = ET.parse(path.with_suffix(".qml")).iter("paletteEntry")
     assert {int(e.get("value")): e.get("label") for e in palette} == expected
@@ -145,10 +145,12 @@ def test_labels_are_shown_instead_of_names(tmp_path, model, raster_path):
         assert json.loads(src.tags(1)["CLASS_NAMES"]) == {
             str(code): label for code, label in expected.items()
         }
-    with open(path.parent / "synth_classes.csv", newline="") as f:
+    with (path.parent / "synth_classes.csv").open(newline="") as f:
         rows = list(csv.DictReader(f))
     assert {int(r["code"]): r["label"] for r in rows} == expected
-    assert {int(r["code"]): r["name"] for r in rows} == dict(zip(expected, NAMES))
+    assert {int(r["code"]): r["name"] for r in rows} == dict(
+        zip(expected, NAMES, strict=True)
+    )
     palette = ET.parse(path.with_suffix(".qml")).iter("paletteEntry")
     assert {int(e.get("value")): e.get("label") for e in palette} == expected
     if importlib.util.find_spec("osgeo") is not None:
@@ -210,7 +212,7 @@ def test_16_bit(tmp_path, model, raster_path, raster_data, valid):
 
 
 def test_string_class_names(tmp_path, raster_data, raster_path, training_table):
-    names = dict(zip(CLASSES, ["spruce", "water", "birch"]))
+    names = dict(zip(CLASSES, ["spruce", "water", "birch"], strict=True))
     model = RandomForestClassifier(n_estimators=5, random_state=0).fit(
         training_table.iloc[:, 1:].to_numpy(),
         training_table["target"].map(names).to_numpy(),
@@ -244,5 +246,5 @@ def test_postprocess_matches_predict(tmp_path, prediction):
 
 
 def test_postprocess_rejects_0_1_rasters(tmp_path, raster_path):
-    with pytest.raises(ValueError, match="0.1.x"):
+    with pytest.raises(ValueError, match=r"0\.1\.x"):
         postprocess_raster(raster_path, tmp_path)

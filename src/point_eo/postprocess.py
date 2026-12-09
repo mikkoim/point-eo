@@ -8,7 +8,6 @@ GDAL Python bindings are installed, a raster attribute table) and next to it.
 import csv
 import json
 import logging
-import os
 import xml.etree.ElementTree as ET
 from collections.abc import Mapping
 from contextlib import contextmanager, nullcontext
@@ -19,7 +18,7 @@ from typing import NamedTuple
 import matplotlib
 import numpy as np
 import rasterio as rio
-import rasterio.shutil
+import rasterio.shutil  # ty: ignore[import-not-found]
 from matplotlib.colors import to_rgb
 
 logger = logging.getLogger(__name__)
@@ -38,19 +37,22 @@ class ClassEntry(NamedTuple):
     label: str
 
 
+def rgb255(color) -> tuple[int, int, int]:
+    """A matplotlib colour as an RGB tuple of 0-255 integers"""
+    red, green, blue = (int(255 * channel) for channel in to_rgb(color))
+    return red, green, blue
+
+
 def class_colors(n: int) -> list[tuple[int, int, int]]:
     """RGB colours (0-255) for n classes. Distinct up to 60 classes"""
     colors = [
-        color
-        for cmap in ("tab20", "tab20b", "tab20c")
-        for color in matplotlib.colormaps[cmap].colors
+        rgb255(cmap(i))
+        for cmap in map(matplotlib.colormaps.__getitem__, ("tab20", "tab20b", "tab20c"))
+        for i in range(cmap.N)
     ]
     if n > len(colors):
         logger.warning("More than %d classes, some colours repeat", len(colors))
-    return [
-        tuple(int(255 * channel) for channel in to_rgb(colors[i % len(colors)]))
-        for i in range(n)
-    ]
+    return [colors[i % len(colors)] for i in range(n)]
 
 
 def label_order(name: str) -> tuple:
@@ -66,7 +68,7 @@ def read_class_table(path: str | Path) -> dict[str, tuple[int, str | None, str |
 
     Returns `{name: (code, colour or None, label or None)}`
     """
-    with open(path, newline="", encoding="utf-8-sig") as f:
+    with Path(path).open(newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
         if not {"code", "name"} <= set(reader.fieldnames or []):
             raise ValueError(
@@ -90,6 +92,12 @@ def read_class_table(path: str | Path) -> dict[str, tuple[int, str | None, str |
     return table
 
 
+def pad_spec(spec: tuple) -> tuple[int, str | None, str | None]:
+    """A class table entry `(code, colour[, label])` as `(code, colour, label)`"""
+    code, color, *label = spec
+    return code, color, label[0] if label else None
+
+
 def class_entries(names: list[str], class_table=None) -> list[ClassEntry]:
     """Code and colour of every class, in the order of `names`.
 
@@ -101,25 +109,31 @@ def class_entries(names: list[str], class_table=None) -> list[ClassEntry]:
     if len(set(names)) != len(names):
         raise ValueError(f"Class names are not unique: {names}")
     ordered = sorted(names, key=label_order)
+    table: dict[str, tuple[int, str | None, str | None]]
     if class_table is None:
         table = {name: (code, None, None) for code, name in enumerate(ordered, start=1)}
     else:
-        table = (
+        given = (
             dict(class_table)
             if isinstance(class_table, Mapping)
             else read_class_table(class_table)
         )
-        missing = [name for name in ordered if name not in table]
+        missing = [name for name in ordered if name not in given]
         if missing:
             raise ValueError(f"Classes missing from the class table: {missing}")
-        table = {name: (*spec, None)[:3] for name, spec in table.items()}
+        table = {name: pad_spec(spec) for name, spec in given.items()}
 
     colors = dict(
-        zip(sorted(names, key=lambda n: table[n][0]), class_colors(len(names)))
+        zip(
+            sorted(names, key=lambda n: table[n][0]),
+            class_colors(len(names)),
+            strict=True,
+        )
     )
     for name in names:
-        if table[name][1] is not None:
-            colors[name] = tuple(int(255 * c) for c in to_rgb(table[name][1]))
+        color = table[name][1]
+        if color is not None:
+            colors[name] = rgb255(color)
     return [
         ClassEntry(table[name][0], name, colors[name], table[name][2] or name)
         for name in names
@@ -146,6 +160,13 @@ class Product:
     scale: float | None = None
     resampling: str = "average"  # of the overviews
     classes: list[ClassEntry] | None = None
+
+    @property
+    def entries(self) -> list[ClassEntry]:
+        """The classes of a class product"""
+        if self.classes is None:
+            raise ValueError(f"The product {self.suffix} has no classes")
+        return self.classes
 
     def profile(self, grid: dict) -> dict:
         return dict(
@@ -191,7 +212,7 @@ def class_product(classes: list[ClassEntry]) -> Product:
 
 def class_array(proba: np.ndarray, valid: np.ndarray, product: Product) -> np.ndarray:
     """Code of the most probable class of a (classes, y, x) array, (1, y, x)"""
-    codes = np.array([c.code for c in product.classes], dtype=product.dtype)
+    codes = np.array([c.code for c in product.entries], dtype=product.dtype)
     out = np.full(valid.shape, product.nodata, dtype=product.dtype)
     out[valid] = codes[proba[:, valid].argmax(axis=0)]
     return out[None]
@@ -223,7 +244,7 @@ def write_class_files(
 ) -> None:
     """The class table as CSV (usable as `--class_table`), and a QGIS style with
     the same name as the raster"""
-    with open(table_path, "w", newline="", encoding="utf-8") as f:
+    with Path(table_path).open("w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
         writer.writerow(["code", "name", "label", "color"])
         for code, name, color, label in sorted(classes):
@@ -239,7 +260,7 @@ def write_class_files(
         alphaBand="-1",
     )
     palette = ET.SubElement(renderer, "colorPalette")
-    for code, name, color, label in sorted(classes):
+    for code, _name, color, label in sorted(classes):
         ET.SubElement(
             palette,
             "paletteEntry",
@@ -285,7 +306,7 @@ def cog_writer(
             overview_resampling=product.resampling,
             num_threads=threads,
         )
-        os.replace(temporary, out_path)
+        Path(temporary).replace(out_path)
     finally:
         mosaic.unlink(missing_ok=True)
         temporary.unlink(missing_ok=True)
@@ -293,7 +314,7 @@ def cog_writer(
 
 def read_label_map(path: str | Path, band_count: int) -> list[str]:
     """Reads the class names, one per line, one for each band"""
-    with open(path, encoding="utf-8") as f:
+    with Path(path).open(encoding="utf-8") as f:
         labels = [line.strip() for line in f.read().splitlines() if line.strip()]
     if len(labels) != band_count:
         raise ValueError(
@@ -316,9 +337,12 @@ def set_band_descriptions(filepath: str | Path, bands: list[str]) -> None:
 def check_probability_raster(src, path) -> int:
     """Bit depth of a probability raster written by predict"""
     bits = {"uint8": 8, "uint16": 16}.get(src.dtypes[0])
-    if bits and src.nodata == 2**bits - 1:
-        if np.allclose(src.scales, 1 / (2**bits - 2)):
-            return bits
+    if (
+        bits
+        and src.nodata == 2**bits - 1
+        and np.allclose(src.scales, 1 / (2**bits - 2))
+    ):
+        return bits
     raise ValueError(
         f"{path} is not a probability raster of point-eo 0.2.0 or later. "
         "Those of 0.1.x (uint16 without a scale) are not supported: run predict again"
@@ -369,10 +393,11 @@ def postprocess_raster(
         grid = dict(
             crs=src.crs, transform=src.transform, width=src.width, height=src.height
         )
-        writer = dict(grid=grid, threads=threads)
         with (
-            cog_writer(outputs["class"], classes, **writer) as class_dst,
-            cog_writer(outputs["confidence"], confidence, **writer) as confidence_dst,
+            cog_writer(outputs["class"], classes, grid, threads=threads) as class_dst,
+            cog_writer(
+                outputs["confidence"], confidence, grid, threads=threads
+            ) as confidence_dst,
         ):
             for _, window in src.block_windows(1):
                 data = src.read(window=window)
@@ -382,6 +407,6 @@ def postprocess_raster(
                 confidence_dst.write(maximum.astype(data.dtype), 1, window=window)
 
     write_class_files(
-        outputs["class"], out_dir / f"{name}_classes.csv", classes.classes
+        outputs["class"], out_dir / f"{name}_classes.csv", classes.entries
     )
     return outputs

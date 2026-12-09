@@ -1,7 +1,6 @@
 import geopandas as gpd
 import pandas as pd
 import pytest
-
 from conftest import BANDS, pixel_points, run_cli, write_raster
 
 BAND_COLUMNS = [f"band{i}" for i in range(BANDS)]
@@ -30,7 +29,7 @@ def test_sampled_values(tmp_path, raster_path, raster_data, sample_pixels):
 
     df = sample(points, raster_path, tmp_path / "out")
 
-    assert list(df.columns) == ["target"] + BAND_COLUMNS
+    assert list(df.columns) == ["target", *BAND_COLUMNS]
     assert list(df["target"]) == list(targets)
     expected = [raster_data[:, r, c] for r, c in sample_pixels]
     assert (df[BAND_COLUMNS].to_numpy() == expected).all()

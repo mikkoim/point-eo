@@ -6,7 +6,6 @@ from pathlib import Path
 import pytest
 
 from point_eo import inference, tables, training
-from point_eo.cli import build_parser as get_parser
 from point_eo.cli import (
     analysis,
     feature_selection,
@@ -15,6 +14,7 @@ from point_eo.cli import (
     sample_raster,
     set_band_description,
 )
+from point_eo.cli import build_parser as get_parser
 
 ROOT = Path(__file__).parent.parent
 DEMO_RASTER = str(ROOT / "data/s2_2018_lataseno.tif")
@@ -23,7 +23,10 @@ pytestmark = [
     pytest.mark.slow,
     pytest.mark.skipif(
         not Path(DEMO_RASTER).exists(),
-        reason="no demo raster: run `pixi run demo-data` (or python data/make_demo_raster.py)",
+        reason=(
+            "no demo raster: run `pixi run demo-data` "
+            "(or python data/make_demo_raster.py)"
+        ),
     ),
 ]
 TABLE = str(ROOT / "tests/data/analysis/s2_2018_lataseno__points_clc__corine.csv")

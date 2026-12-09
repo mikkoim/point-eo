@@ -27,4 +27,8 @@ def select_features(
         clone(estimator), direction=direction, n_features_to_select=n_features
     )
     selector.fit(X, y)
-    return [name for name, keep in zip(feature_names, selector.get_support()) if keep]
+    return [
+        name
+        for name, keep in zip(feature_names, selector.get_support(), strict=True)
+        if keep
+    ]

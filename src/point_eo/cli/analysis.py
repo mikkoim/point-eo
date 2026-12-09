@@ -77,8 +77,9 @@ def add_args(subparser):
     parser.add_argument(
         "--class_table",
         help="CSV with the columns code,name[,label][,color] that sets the "
-        "values, names and colours of the class rasters of this model. Stored in the model; "
-        "predict --class_table overrides it. Default: classes numbered from 1",
+        "values, names and colours of the class rasters of this model. Stored in "
+        "the model; predict --class_table overrides it. Default: classes numbered "
+        "from 1",
     )
     parser.add_argument(
         "--n_estimators",
@@ -193,7 +194,7 @@ def run(args, run_dir: Path, timestamp: str):
 
     labels, counts = np.unique(y, return_counts=True)
     metrics.update(
-        samples=dict(zip(labels.tolist(), counts.tolist())),
+        samples=dict(zip(labels.tolist(), counts.tolist(), strict=True)),
         removed_classes=removed,
         features=table.feature_names,
         options={k: v for k, v in vars(args).items() if k not in ("func", "command")},

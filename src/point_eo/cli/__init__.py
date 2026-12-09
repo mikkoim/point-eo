@@ -7,7 +7,6 @@ at the top, so that parsing arguments does not load the heavy libraries.
 
 import argparse
 import sys
-from functools import partial
 
 from point_eo import __version__
 from point_eo.cli import (
@@ -29,8 +28,15 @@ COMMANDS = {
 }
 
 
+class StrictParser(argparse.ArgumentParser):
+    """An argument parser that does not accept abbreviated options"""
+
+    def __init__(self, **kwargs):
+        super().__init__(allow_abbrev=False, **kwargs)
+
+
 def build_parser():
-    parser = argparse.ArgumentParser(prog="point-eo", allow_abbrev=False)
+    parser = StrictParser(prog="point-eo")
     parser.add_argument(
         "--version", action="version", version=f"%(prog)s {__version__}"
     )
@@ -38,7 +44,7 @@ def build_parser():
         title="Available commands",
         dest="command",
         required=True,
-        parser_class=partial(argparse.ArgumentParser, allow_abbrev=False),
+        parser_class=StrictParser,
     )
     for module in COMMANDS.values():
         module.add_args(subparsers)

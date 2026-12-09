@@ -5,6 +5,7 @@ import logging
 import pickle
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import sklearn
@@ -48,7 +49,7 @@ class ModelBundle:
         metadata: free information about the training: table, options, scores
     """
 
-    estimator: object
+    estimator: Any  # fitted classifier with predict_proba
     classes: list[str]
     feature_names: list[str] | None = None
     class_table: dict[str, tuple] | None = None
@@ -126,7 +127,7 @@ class ModelBundle:
             return
         different = [
             f"band {i}: {d!r} in the raster, {n!r} in the model"
-            for i, (d, n) in enumerate(zip(descriptions, names), start=1)
+            for i, (d, n) in enumerate(zip(descriptions, names, strict=True), start=1)
             if d != n
         ]
         if different:

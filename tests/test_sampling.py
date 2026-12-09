@@ -2,8 +2,8 @@
 
 import pytest
 import rasterio as rio
-
 from conftest import BANDS, pixel_points
+
 from point_eo.postprocess import set_band_descriptions
 from point_eo.sampling import read_band_names, sample_raster
 
@@ -19,7 +19,7 @@ def test_result_has_the_table_and_the_points(tmp_path, raster_path):
 
     assert sampled.dropped == 1
     assert sampled.bands == [f"band{i}" for i in range(BANDS)]
-    assert list(sampled.table.columns) == ["target"] + sampled.bands
+    assert list(sampled.table.columns) == ["target", *sampled.bands]
     assert list(sampled.table["target"]) == list(sampled.points["target"]) == [2, 3]
     assert "geometry" in sampled.points
 
@@ -29,7 +29,7 @@ def test_band_names(tmp_path, raster_path):
 
     sampled = sample_raster(points, raster_path, target="target", band_names=NAMES)
 
-    assert list(sampled.table.columns) == ["target"] + NAMES
+    assert list(sampled.table.columns) == ["target", *NAMES]
 
 
 def test_wrong_number_of_band_names_raises(tmp_path, raster_path):
@@ -48,7 +48,7 @@ def test_target_named_like_a_band(tmp_path, raster_path):
     sampled = sample_raster(
         points, raster_path, target="b0", band_names=NAMES, rename_target="class"
     )
-    assert list(sampled.table.columns) == ["class"] + NAMES
+    assert list(sampled.table.columns) == ["class", *NAMES]
     assert sampled.target == "class"
 
 

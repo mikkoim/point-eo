@@ -31,7 +31,7 @@ def train_demo_model(raster, path):
     points = gpd.read_file(DATA / "points_clc.geojson")
     with rio.open(raster) as src:
         points = points.to_crs(src.crs)
-        coords = zip(points.geometry.x, points.geometry.y)
+        coords = zip(points.geometry.x, points.geometry.y, strict=True)
         samples = np.ma.stack(list(src.sample(coords, masked=True)))
     keep = ~np.ma.getmaskarray(samples).all(axis=1)
     model = RandomForestClassifier(n_estimators=100, random_state=0, n_jobs=-1)
@@ -90,7 +90,8 @@ def main():
     args = parser.parse_args()
     if not args.raster.exists():
         parser.error(
-            f"{args.raster} does not exist: run `pixi run demo-data` for the demo raster"
+            f"{args.raster} does not exist: "
+            "run `pixi run demo-data` for the demo raster"
         )
     if args.run_once:
         return run_once(json.loads(args.run_once))
