@@ -52,7 +52,8 @@ def test_target_named_like_a_band(tmp_path, raster_path):
 
 def test_read_band_names(tmp_path):
     path = tmp_path / "names.txt"
-    path.write_text("a\r\nb\n")
+    # Bytes: write_text would turn "\n" into "\r\n" on Windows
+    path.write_bytes(b"a\r\nb\n")
 
     assert read_band_names(path) == ["a", "b"]
 
