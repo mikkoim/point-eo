@@ -1,6 +1,7 @@
 """Class codes, confidence and the names stored with them"""
 
 import csv
+import importlib.util
 import json
 import sys
 import xml.etree.ElementTree as ET
@@ -60,10 +61,17 @@ def test_class_table(tmp_path):
 
     birch, water = class_entries(["birch", "water"], table)
 
-    assert birch == (23, "birch", (0, 255, 0))
-    assert (water.code, water.name) == (41, "water")
+    assert birch == (23, "birch", (0, 255, 0), "birch")
+    assert (water.code, water.name, water.label) == (41, "water", "water")
     with pytest.raises(ValueError, match="missing.*spruce"):
         class_entries(["birch", "spruce"], table)
+
+
+def test_class_table_without_a_label_column_or_colour_in_the_mapping():
+    # Tables of models made before `label` existed are (code, colour) pairs
+    entry, = class_entries(["birch"], {"birch": (7, None)})
+
+    assert (entry.code, entry.name, entry.label) == (7, "birch", "birch")
 
 
 @pytest.mark.parametrize(
@@ -118,6 +126,41 @@ def test_names_are_stored_with_the_classes(prediction):
     assert {int(e.get("value")): e.get("label") for e in palette} == expected
     # Nothing is kept in a sidecar that is lost when the file is copied alone
     assert not list(path.parent.glob("*.aux.xml"))
+
+
+def test_labels_are_shown_instead_of_names(tmp_path, model, raster_path):
+    table = tmp_path / "classes.csv"
+    table.write_text(
+        "code,name,label,color\n"
+        f"23,{NAMES[0]},Moors and heathland,#a6ff80\n"
+        f"24,{NAMES[1]},\"Water, lakes\",\n"
+        f"25,{NAMES[2]},,\n"
+    )
+
+    result = predict_raster(
+        model, raster_path, tmp_path / "out", class_table=table, outputs=["class"]
+    )
+
+    expected = {23: "Moors and heathland", 24: "Water, lakes", 25: NAMES[2]}
+    path = result.outputs["class"]
+    with rio.open(path) as src:
+        assert json.loads(src.tags(1)["CLASS_NAMES"]) == {
+            str(code): label for code, label in expected.items()
+        }
+    with open(path.parent / "synth_classes.csv", newline="") as f:
+        rows = list(csv.DictReader(f))
+    assert {int(r["code"]): r["label"] for r in rows} == expected
+    assert {int(r["code"]): r["name"] for r in rows} == dict(zip(expected, NAMES))
+    palette = ET.parse(path.with_suffix(".qml")).iter("paletteEntry")
+    assert {int(e.get("value")): e.get("label") for e in palette} == expected
+    if importlib.util.find_spec("osgeo") is not None:
+        assert attribute_table(path) == expected
+    # The classes.csv that predict writes works as a class table
+    again = predict_raster(
+        model, raster_path, tmp_path / "again",
+        class_table=path.parent / "synth_classes.csv", outputs=["class"],
+    )
+    assert read(again.outputs["class"])[0].tolist() == read(path)[0].tolist()
 
 
 def test_without_gdal_bindings(tmp_path, monkeypatch, model, raster_path):

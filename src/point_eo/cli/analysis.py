@@ -76,8 +76,8 @@ def add_args(subparser):
     )
     parser.add_argument(
         "--class_table",
-        help="CSV with the columns code,name[,color] that sets the values and "
-        "colours of the class rasters of this model. Stored in the model; "
+        help="CSV with the columns code,name[,label][,color] that sets the "
+        "values, names and colours of the class rasters of this model. Stored in the model; "
         "predict --class_table overrides it. Default: classes numbered from 1",
     )
     parser.add_argument(

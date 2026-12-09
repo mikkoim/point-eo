@@ -23,8 +23,8 @@ def add_args(subparser):
     )
     parser.add_argument(
         "--class_table",
-        help="CSV with the columns code,name[,color] that sets the values and "
-        "colours of the class raster. Default: classes numbered from 1",
+        help="CSV with the columns code,name[,label][,color] that sets the "
+        "values, names and colours of the class raster. Default: classes numbered from 1",
     )
     parser.add_argument(
         "--overwrite", action="store_true", help="Replace existing outputs"

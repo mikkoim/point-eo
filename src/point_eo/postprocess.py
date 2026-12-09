@@ -29,9 +29,13 @@ MAX_CODE = 2**16 - 2
 
 
 class ClassEntry(NamedTuple):
+    """A class of the class raster: `name` is the label of the training data,
+    `label` what the raster files show (the name unless the table gives one)"""
+
     code: int
     name: str
     color: tuple[int, int, int]
+    label: str
 
 
 def class_colors(n: int) -> list[tuple[int, int, int]]:
@@ -56,8 +60,12 @@ def label_order(name: str) -> tuple:
     return (1, 0, name)
 
 
-def read_class_table(path: str | Path) -> dict[str, tuple[int, str | None]]:
-    """Reads a CSV with the columns `code,name` and optionally `color` (#rrggbb)"""
+def read_class_table(path: str | Path) -> dict[str, tuple[int, str | None, str | None]]:
+    """Reads a CSV with the columns `code,name` and optionally `label` (the
+    name shown in the class raster) and `color` (#rrggbb).
+
+    Returns `{name: (code, colour or None, label or None)}`
+    """
     with open(path, newline="", encoding="utf-8-sig") as f:
         reader = csv.DictReader(f)
         if not {"code", "name"} <= set(reader.fieldnames or []):
@@ -73,7 +81,11 @@ def read_class_table(path: str | Path) -> dict[str, tuple[int, str | None]]:
                 raise ValueError(f"{path} has the name {name} or the code {code} twice")
             if not 0 <= code <= MAX_CODE:
                 raise ValueError(f"The code {code} in {path} is not 0..{MAX_CODE}")
-            table[name] = (code, (row.get("color") or "").strip() or None)
+            table[name] = (
+                code,
+                (row.get("color") or "").strip() or None,
+                (row.get("label") or "").strip() or None,
+            )
             codes.add(code)
     return table
 
@@ -82,14 +94,15 @@ def class_entries(names: list[str], class_table=None) -> list[ClassEntry]:
     """Code and colour of every class, in the order of `names`.
 
     Without a class table the codes are numbered from 1 in sorted order. With
-    one (a CSV path or the mapping `read_class_table` returns), codes and
-    colours come from it, so that a class keeps its code across models.
+    one (a CSV path or the mapping `read_class_table` returns), codes, colours
+    and labels come from it, so that a class keeps its code across models.
+    Entries of the mapping may be `(code, colour)` or `(code, colour, label)`.
     """
     if len(set(names)) != len(names):
         raise ValueError(f"Class names are not unique: {names}")
     ordered = sorted(names, key=label_order)
     if class_table is None:
-        table = {name: (code, None) for code, name in enumerate(ordered, start=1)}
+        table = {name: (code, None, None) for code, name in enumerate(ordered, start=1)}
     else:
         table = (
             dict(class_table)
@@ -99,12 +112,16 @@ def class_entries(names: list[str], class_table=None) -> list[ClassEntry]:
         missing = [name for name in ordered if name not in table]
         if missing:
             raise ValueError(f"Classes missing from the class table: {missing}")
+        table = {name: (*spec, None)[:3] for name, spec in table.items()}
 
     colors = dict(zip(sorted(names, key=lambda n: table[n][0]), class_colors(len(names))))
     for name in names:
         if table[name][1] is not None:
             colors[name] = tuple(int(255 * c) for c in to_rgb(table[name][1]))
-    return [ClassEntry(table[name][0], name, colors[name]) for name in names]
+    return [
+        ClassEntry(table[name][0], name, colors[name], table[name][2] or name)
+        for name in names
+    ]
 
 
 def quantize(proba: np.ndarray, bit_depth: int = 8) -> np.ndarray:
@@ -149,7 +166,7 @@ class Product:
             colormap = {c.code: (*c.color, 255) for c in self.classes}
             colormap[self.nodata] = (0, 0, 0, 0)
             dst.write_colormap(1, colormap)
-            names = {c.code: c.name for c in sorted(self.classes)}
+            names = {c.code: c.label for c in sorted(self.classes)}
             dst.update_tags(1, CLASS_NAMES=json.dumps(names, ensure_ascii=False))
 
 
@@ -192,7 +209,7 @@ def write_attribute_table(path: Path, classes: list[ClassEntry]) -> bool:
         rat.CreateColumn("Class", gdal.GFT_String, gdal.GFU_Name)
         for row, entry in enumerate(sorted(classes)):
             rat.SetValueAsInt(row, 0, entry.code)
-            rat.SetValueAsString(row, 1, entry.name)
+            rat.SetValueAsString(row, 1, entry.label)
         dataset = gdal.OpenEx(str(path), gdal.OF_RASTER | gdal.OF_UPDATE)
         dataset.GetRasterBand(1).SetDefaultRAT(rat)
         del dataset  # writes the file
@@ -200,12 +217,13 @@ def write_attribute_table(path: Path, classes: list[ClassEntry]) -> bool:
 
 
 def write_class_files(raster: Path, table_path: Path, classes: list[ClassEntry]) -> None:
-    """The class table as CSV, and a QGIS style with the same name as the raster"""
+    """The class table as CSV (usable as `--class_table`), and a QGIS style with
+    the same name as the raster"""
     with open(table_path, "w", newline="", encoding="utf-8") as f:
         writer = csv.writer(f)
-        writer.writerow(["code", "name", "color"])
-        for code, name, color in sorted(classes):
-            writer.writerow([code, name, "#{:02x}{:02x}{:02x}".format(*color)])
+        writer.writerow(["code", "name", "label", "color"])
+        for code, name, color, label in sorted(classes):
+            writer.writerow([code, name, label, "#{:02x}{:02x}{:02x}".format(*color)])
 
     qgis = ET.Element("qgis")
     renderer = ET.SubElement(
@@ -217,12 +235,12 @@ def write_class_files(raster: Path, table_path: Path, classes: list[ClassEntry])
         alphaBand="-1",
     )
     palette = ET.SubElement(renderer, "colorPalette")
-    for code, name, color in sorted(classes):
+    for code, name, color, label in sorted(classes):
         ET.SubElement(
             palette,
             "paletteEntry",
             value=str(code),
-            label=name,
+            label=label,
             color="#{:02x}{:02x}{:02x}".format(*color),
             alpha="255",
         )

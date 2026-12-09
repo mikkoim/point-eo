@@ -314,7 +314,7 @@ def predict_raster(
         extent: path or GeoDataFrame, only pixels with their centre inside are
             classified and the output is cropped to its bounds
         outputs: which of "proba", "class" and "confidence" to write
-        class_table: CSV with the columns code,name[,color] for the class raster,
+        class_table: CSV with the columns code,name[,label][,color] for the class raster,
             instead of the table of the model. Without either, classes are
             numbered from 1
         tile_size: side of the tiles in pixels, chosen from workers and memory_mb

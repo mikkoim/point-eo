@@ -42,8 +42,8 @@ class ModelBundle:
         classes: class labels, in the order of the probabilities
         feature_names: the features in the order of the raster bands, None if
             unknown (a model that was not trained by `analysis`)
-        class_table: `{name: (code, colour or None)}` for the class raster, None
-            to number the classes from 1
+        class_table: `{name: (code, colour or None, label or None)}` for the class
+            raster, None to number the classes from 1
         versions: of point-eo, scikit-learn and numpy when the model was made
         metadata: free information about the training: table, options, scores
     """
@@ -51,7 +51,7 @@ class ModelBundle:
     estimator: object
     classes: list[str]
     feature_names: list[str] | None = None
-    class_table: dict[str, tuple[int, str | None]] | None = None
+    class_table: dict[str, tuple] | None = None
     versions: dict[str, str] = field(default_factory=current_versions)
     metadata: dict = field(default_factory=dict)
     format: int = FORMAT

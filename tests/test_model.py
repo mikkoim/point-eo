@@ -77,7 +77,7 @@ def test_class_table_is_stored_and_used(tmp_path, training_table, raster_path):
     path = train(tmp_path, training_table, "--class_table", table)
 
     stored = load_model(path)[0].class_table
-    assert stored["11"] == (50, "#ff0000")
+    assert stored["11"] == (50, "#ff0000", None)
 
     result = predict_raster(path, raster_path, tmp_path / "pred", outputs=["class"])
     with rio.open(result.outputs["class"]) as src:
