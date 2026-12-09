@@ -1,6 +1,6 @@
 """The `point-eo` command.
 
-Every module in `point_eo.scripts` has `add_args(subparsers)`, which registers
+Every command module in `point_eo.cli` has `add_args(subparsers)`, which registers
 the command and sets its `func`. The modules import only the standard library
 at the top, so that parsing arguments does not load the heavy libraries.
 """
@@ -10,7 +10,7 @@ import sys
 from functools import partial
 
 from point_eo import __version__
-from point_eo.scripts import (
+from point_eo.cli import (
     analysis,
     feature_selection,
     postprocess_prediction,

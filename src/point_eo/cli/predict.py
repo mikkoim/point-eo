@@ -2,7 +2,7 @@
 Classifies a raster: probabilities, classes and confidence
 """
 
-from point_eo.scripts.common import FORMAT_NOTE, log_handlers
+from point_eo.cli.common import FORMAT_NOTE, log_handlers
 
 
 def output_list(value):

@@ -8,7 +8,7 @@ import logging
 from datetime import datetime
 from pathlib import Path
 
-from point_eo.scripts.common import (
+from point_eo.cli.common import (
     add_table_args,
     load_table,
     log_handlers,

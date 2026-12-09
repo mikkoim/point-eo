@@ -2,7 +2,7 @@
 Class and confidence rasters from a probability raster of predict
 """
 
-from point_eo.scripts.common import FORMAT_NOTE, log_handlers
+from point_eo.cli.common import FORMAT_NOTE, log_handlers
 
 
 def add_args(subparser):

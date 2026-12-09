@@ -7,7 +7,7 @@ import pytest
 
 from point_eo import inference, tables, training
 from point_eo.cli import build_parser as get_parser
-from point_eo.scripts import (
+from point_eo.cli import (
     analysis,
     feature_selection,
     postprocess_prediction,
