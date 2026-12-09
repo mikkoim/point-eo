@@ -10,10 +10,14 @@ BAND_COLUMNS = [f"band{i}" for i in range(BANDS)]
 def sample(points, raster, out_folder, *extra):
     run_cli(
         "sample_raster",
-        "--points", points,
-        "--input_raster", raster,
-        "--target", "target",
-        "--out_folder", out_folder,
+        "--points",
+        points,
+        "--input_raster",
+        raster,
+        "--target",
+        "target",
+        "--out_folder",
+        out_folder,
         *extra,
     )
     (csv,) = out_folder.glob("*.csv")
@@ -103,9 +107,7 @@ def test_dots_in_file_names_are_kept(tmp_path, raster_data):
 
 
 def test_missing_target_column_raises(tmp_path, raster_path):
-    points = pixel_points(
-        tmp_path / "points.gpkg", [(30, 5)], [1], target_name="other"
-    )
+    points = pixel_points(tmp_path / "points.gpkg", [(30, 5)], [1], target_name="other")
 
     with pytest.raises(ValueError, match="No column 'target'"):
         sample(points, raster_path, tmp_path / "out")

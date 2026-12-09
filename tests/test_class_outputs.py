@@ -69,7 +69,7 @@ def test_class_table(tmp_path):
 
 def test_class_table_without_a_label_column_or_colour_in_the_mapping():
     # Tables of models made before `label` existed are (code, colour) pairs
-    entry, = class_entries(["birch"], {"birch": (7, None)})
+    (entry,) = class_entries(["birch"], {"birch": (7, None)})
 
     assert (entry.code, entry.name, entry.label) == (7, "birch", "birch")
 
@@ -98,9 +98,7 @@ def test_class_and_confidence(model, raster_data, valid, prediction):
 
     assert class_profile["dtype"] == "uint8" and class_profile["nodata"] == 255
     np.testing.assert_array_equal(classes[0][~valid], 255)
-    np.testing.assert_array_equal(
-        classes[0][valid], proba[:, valid].argmax(axis=0) + 1
-    )
+    np.testing.assert_array_equal(classes[0][valid], proba[:, valid].argmax(axis=0) + 1)
     assert confidence_profile["nodata"] == 255
     np.testing.assert_array_equal(confidence[0][~valid], 255)
     np.testing.assert_allclose(
@@ -133,7 +131,7 @@ def test_labels_are_shown_instead_of_names(tmp_path, model, raster_path):
     table.write_text(
         "code,name,label,color\n"
         f"23,{NAMES[0]},Moors and heathland,#a6ff80\n"
-        f"24,{NAMES[1]},\"Water, lakes\",\n"
+        f'24,{NAMES[1]},"Water, lakes",\n'
         f"25,{NAMES[2]},,\n"
     )
 
@@ -157,8 +155,11 @@ def test_labels_are_shown_instead_of_names(tmp_path, model, raster_path):
         assert attribute_table(path) == expected
     # The classes.csv that predict writes works as a class table
     again = predict_raster(
-        model, raster_path, tmp_path / "again",
-        class_table=path.parent / "synth_classes.csv", outputs=["class"],
+        model,
+        raster_path,
+        tmp_path / "again",
+        class_table=path.parent / "synth_classes.csv",
+        outputs=["class"],
     )
     assert read(again.outputs["class"])[0].tolist() == read(path)[0].tolist()
 

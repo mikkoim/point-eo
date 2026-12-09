@@ -55,7 +55,11 @@ def read_table(
 
     target = df.columns[0] if target is None else target
     extra = list(extra or [])
-    for role, names in (("target", [target]), ("feature", features or []), ("extra", extra)):
+    for role, names in (
+        ("target", [target]),
+        ("feature", features or []),
+        ("extra", extra),
+    ):
         missing = [n for n in names if n not in df.columns]
         if missing:
             raise ValueError(

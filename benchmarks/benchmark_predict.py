@@ -89,7 +89,9 @@ def main():
     parser.add_argument("--run_once", help=argparse.SUPPRESS)
     args = parser.parse_args()
     if not args.raster.exists():
-        parser.error(f"{args.raster} does not exist: run `pixi run demo-data` for the demo raster")
+        parser.error(
+            f"{args.raster} does not exist: run `pixi run demo-data` for the demo raster"
+        )
     if args.run_once:
         return run_once(json.loads(args.run_once))
 
@@ -104,7 +106,9 @@ def main():
             raster = tmp / "input.tif"
             make_input(args.raster, raster, args.repeat, args.striped)
         with rio.open(raster) as src:
-            print(f"{src.width} x {src.height}, {src.count} bands, {src.block_shapes[0]}")
+            print(
+                f"{src.width} x {src.height}, {src.count} bands, {src.block_shapes[0]}"
+            )
 
         print("tile_size  workers  seconds  peak MB")
         for tile_size in args.tile_size:

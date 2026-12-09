@@ -51,7 +51,9 @@ def valid_mask(data: np.ndarray, nodata: float) -> np.ndarray:
     return ~empty.all(axis=0)
 
 
-def predict_array(model, data: np.ndarray, valid: np.ndarray | None = None) -> np.ndarray:
+def predict_array(
+    model, data: np.ndarray, valid: np.ndarray | None = None
+) -> np.ndarray:
     """Class probabilities of every pixel.
 
     Args:
@@ -146,7 +148,9 @@ def tile_path(tiles_dir: Path, product: Product, window: Window) -> Path:
     return tiles_dir / f"{product.suffix}_{window.row_off:07d}_{window.col_off:07d}.tif"
 
 
-def write_atomically(path: Path, data: np.ndarray, product: Product, grid: dict) -> None:
+def write_atomically(
+    path: Path, data: np.ndarray, product: Product, grid: dict
+) -> None:
     temporary = path.with_name(path.name + ".tmp")
     with rio.open(temporary, "w", **product.profile(grid)) as dst:
         product.describe(dst)
@@ -499,7 +503,9 @@ def predict_raster(
     first = next(iter(products.values()))
     if not any(tile_path(tiles_dir, first, w).exists() for w in windows):
         remove_tiles(tiles_dir)
-        raise RuntimeError(f"No valid pixels in {input_path} within the area to classify")
+        raise RuntimeError(
+            f"No valid pixels in {input_path} within the area to classify"
+        )
 
     for key, product in products.items():
         merge_tiles(tiles_dir, windows, product, grid, out_paths[key], threads)

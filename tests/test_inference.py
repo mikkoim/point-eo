@@ -74,9 +74,7 @@ def test_quantize():
 
 
 @pytest.mark.parametrize("tile_size", [16, 23, 1000])
-def test_predict_raster(
-    tmp_path, model, raster_path, raster_data, valid, tile_size
-):
+def test_predict_raster(tmp_path, model, raster_path, raster_data, valid, tile_size):
     result = predict_raster(model, raster_path, tmp_path, tile_size=tile_size)
     out = result.outputs["proba"]
 
@@ -152,9 +150,7 @@ def test_extent(tmp_path, model, raster_path, raster_data):
 
 
 def test_extent_outside_raster(tmp_path, model, raster_path):
-    extent = gpd.GeoDataFrame(
-        geometry=[pixel_box((900, 910), (900, 910))], crs=CRS
-    )
+    extent = gpd.GeoDataFrame(geometry=[pixel_box((900, 910), (900, 910))], crs=CRS)
 
     with pytest.raises(ValueError, match="does not overlap"):
         predict_raster(model, raster_path, tmp_path / "out", extent=extent)
@@ -218,9 +214,7 @@ def test_interrupted_run_resumes(tmp_path, monkeypatch, model, raster_path):
     )
 
 
-def test_tiles_of_another_run_are_not_reused(
-    tmp_path, model, raster_path, raster_data
-):
+def test_tiles_of_another_run_are_not_reused(tmp_path, model, raster_path, raster_data):
     predict_raster(model, raster_path, tmp_path, tile_size=16, keep_tiles=True)
 
     with pytest.raises(FileExistsError, match="tile_size"):

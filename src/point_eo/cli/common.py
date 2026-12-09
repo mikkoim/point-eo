@@ -65,8 +65,7 @@ def add_cv_args(parser):
     parser.add_argument(
         "--block_size",
         type=float,
-        help="Side of a block in the units of the coordinates, for "
-        "--cv spatial_blocks",
+        help="Side of a block in the units of the coordinates, for --cv spatial_blocks",
     )
     parser.add_argument(
         "--x_column",
@@ -196,7 +195,5 @@ def load_table(args):
                 args.remove_classes_smaller_than,
                 ", ".join(removed),
             )
-    logger.info(
-        "\nSamples per class:\n%s\n", table.target.value_counts().to_string()
-    )
+    logger.info("\nSamples per class:\n%s\n", table.target.value_counts().to_string())
     return table, removed

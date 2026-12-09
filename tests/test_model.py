@@ -27,10 +27,14 @@ def train(tmp_path, training_table, *extra):
     training_table.to_csv(csv, index=False)
     run_cli(
         "analysis",
-        "--input", csv,
-        "--out_prefix", "run",
-        "--out_folder", tmp_path / "out",
-        "--n_estimators", 10,
+        "--input",
+        csv,
+        "--out_prefix",
+        "run",
+        "--out_folder",
+        tmp_path / "out",
+        "--n_estimators",
+        10,
         *extra,
     )
     (folder,) = (tmp_path / "out").iterdir()
@@ -100,7 +104,9 @@ def test_class_table_missing_a_class_stops_before_training(tmp_path, training_ta
     with pytest.raises(ValueError, match="missing from the class table"):
         train(tmp_path, training_table, "--class_table", table)
 
-    assert not (tmp_path / "out").exists() or not list((tmp_path / "out").glob("*/model.pkl"))
+    assert not (tmp_path / "out").exists() or not list(
+        (tmp_path / "out").glob("*/model.pkl")
+    )
 
 
 def test_wrong_band_count_names_the_model(tmp_path, bundle):

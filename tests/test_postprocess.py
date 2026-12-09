@@ -32,8 +32,10 @@ def probabilities(tmp_path):
 def postprocess(raster, out_folder, *extra):
     run_cli(
         "postprocess_prediction",
-        "--input_raster", raster,
-        "--out_folder", out_folder,
+        "--input_raster",
+        raster,
+        "--out_folder",
+        out_folder,
         *extra,
     )
 
@@ -57,24 +59,29 @@ def test_band_descriptions_are_the_default_names(tmp_path, probabilities, label_
 
     run_cli(
         "set_band_description",
-        "--input_raster", probabilities,
-        "--label_map", label_map,
+        "--input_raster",
+        probabilities,
+        "--label_map",
+        label_map,
     )
     with rio.open(probabilities) as src:
         assert list(src.descriptions) == LABELS
     postprocess(probabilities, tmp_path / "named")
 
 
-def test_set_band_description_on_predict_output(
-    tmp_path, model_path, raster_path
-):
+def test_set_band_description_on_predict_output(tmp_path, model_path, raster_path):
     run_cli(
         "predict",
-        "--model", model_path,
-        "--input_raster", raster_path,
-        "--out_folder", tmp_path,
-        "--outputs", "proba",
-        "--verbose", 0,
+        "--model",
+        model_path,
+        "--input_raster",
+        raster_path,
+        "--out_folder",
+        tmp_path,
+        "--outputs",
+        "proba",
+        "--verbose",
+        0,
     )
     (output,) = tmp_path.glob("*_C.tif")
     names = tmp_path / "names.txt"
@@ -95,8 +102,10 @@ def test_label_count_must_match_bands(tmp_path, probabilities, command):
     with pytest.raises(ValueError, match="2 labels"):
         run_cli(
             command,
-            "--input_raster", probabilities,
-            "--label_map", label_map,
+            "--input_raster",
+            probabilities,
+            "--label_map",
+            label_map,
             *extra,
         )
 

@@ -36,11 +36,16 @@ def analysis(table, tmp_path, *extra):
     out_folder = tmp_path / "run"
     run_cli(
         "analysis",
-        "--input", csv_of(table, tmp_path),
-        "--out_prefix", "run",
-        "--out_folder", out_folder,
-        "--n_estimators", 10,
-        "--n_splits", 3,
+        "--input",
+        csv_of(table, tmp_path),
+        "--out_prefix",
+        "run",
+        "--out_folder",
+        out_folder,
+        "--n_estimators",
+        10,
+        "--n_splits",
+        3,
         *extra,
     )
     (folder,) = out_folder.iterdir()
@@ -164,7 +169,9 @@ def test_too_few_groups_raise(located_table):
 def test_analysis_target_and_features(tmp_path, located_table):
     reordered = located_table[["band3", "band1", "band0", "target"]]
 
-    folder = analysis(reordered, tmp_path, "--target", "target", "--features", "band0,band1")
+    folder = analysis(
+        reordered, tmp_path, "--target", "target", "--features", "band0,band1"
+    )
 
     bundle, _ = load_model(folder / "model.pkl")
     assert bundle.feature_names == ["band0", "band1"]
@@ -175,8 +182,10 @@ def test_analysis_spatial_blocks_excludes_coordinates(tmp_path, located_table):
     folder = analysis(
         located_table.drop(columns="group"),
         tmp_path,
-        "--cv", "spatial_blocks",
-        "--block_size", 500,
+        "--cv",
+        "spatial_blocks",
+        "--block_size",
+        500,
     )
 
     bundle, _ = load_model(folder / "model.pkl")
@@ -190,8 +199,10 @@ def test_analysis_group_column(tmp_path, located_table):
     folder = analysis(
         located_table[["target"] + BAND_COLUMNS + ["group"]],
         tmp_path,
-        "--cv", "group",
-        "--group_column", "group",
+        "--cv",
+        "group",
+        "--group_column",
+        "group",
     )
 
     bundle, _ = load_model(folder / "model.pkl")
@@ -223,7 +234,10 @@ def test_group_cv_scores_below_random_on_clustered_labels(tmp_path):
     [
         (["--cv", "spatial_blocks"], "needs --block_size"),
         (["--cv", "group"], "needs --group_column"),
-        (["--cv", "spatial_blocks", "--block_size", 100, "--x_column", "east"], "No extra column east"),
+        (
+            ["--cv", "spatial_blocks", "--block_size", 100, "--x_column", "east"],
+            "No extra column east",
+        ),
         (["--cv", "group", "--group_column", "nope"], "No extra column nope"),
         (["--target", "nope"], "No target column nope"),
     ],
@@ -236,12 +250,18 @@ def test_analysis_option_errors(tmp_path, located_table, args, message):
 def test_feature_selection_accepts_cv(tmp_path, located_table):
     run_cli(
         "feature_selection",
-        "--input", csv_of(located_table, tmp_path),
-        "--out_prefix", "fs",
-        "--out_folder", tmp_path / "fs",
-        "--cv", "group",
-        "--group_column", "group",
-        "--features", ",".join(BAND_COLUMNS),
+        "--input",
+        csv_of(located_table, tmp_path),
+        "--out_prefix",
+        "fs",
+        "--out_folder",
+        tmp_path / "fs",
+        "--cv",
+        "group",
+        "--group_column",
+        "group",
+        "--features",
+        ",".join(BAND_COLUMNS),
     )
 
     assert list((tmp_path / "fs").glob("*.log"))
@@ -258,16 +278,22 @@ def test_coordinates_as_features_warn(tmp_path, located_table, caplog):
 
 def test_sample_raster_coords(tmp_path, raster_path, sample_pixels):
     points = pixel_points(
-        tmp_path / "points.gpkg", sample_pixels, range(len(sample_pixels)),
+        tmp_path / "points.gpkg",
+        sample_pixels,
+        range(len(sample_pixels)),
         crs="EPSG:4326",
     )
     out = tmp_path / "out"
     run_cli(
         "sample_raster",
-        "--points", points,
-        "--input_raster", raster_path,
-        "--target", "target",
-        "--out_folder", out,
+        "--points",
+        points,
+        "--input_raster",
+        raster_path,
+        "--target",
+        "target",
+        "--out_folder",
+        out,
         "--coords",
     )
     (csv,) = out.glob("*.csv")
@@ -286,10 +312,14 @@ def test_sample_raster_without_coords_has_no_xy(tmp_path, raster_path, sample_pi
     )
     run_cli(
         "sample_raster",
-        "--points", points,
-        "--input_raster", raster_path,
-        "--target", "target",
-        "--out_folder", tmp_path / "out",
+        "--points",
+        points,
+        "--input_raster",
+        raster_path,
+        "--target",
+        "target",
+        "--out_folder",
+        tmp_path / "out",
     )
     (csv,) = (tmp_path / "out").glob("*.csv")
 

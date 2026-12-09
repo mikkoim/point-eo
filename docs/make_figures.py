@@ -91,7 +91,11 @@ def class_map(classes: Path, out: Path) -> None:
     ax.imshow(rgb, interpolation="nearest")
     ax.set_axis_off()
     handles = [
-        Patch(facecolor=np.array(colormap[code][:3]) / 255, edgecolor="black", label=f"{code}  {labels[code]}")
+        Patch(
+            facecolor=np.array(colormap[code][:3]) / 255,
+            edgecolor="black",
+            label=f"{code}  {labels[code]}",
+        )
         for code in sorted(labels)
     ]
     fig.legend(handles=handles, loc="lower center", ncol=2, frameon=False, fontsize=9)
@@ -100,9 +104,13 @@ def class_map(classes: Path, out: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("--analysis", type=Path, required=True, help="Run folder of analysis")
+    parser.add_argument(
+        "--analysis", type=Path, required=True, help="Run folder of analysis"
+    )
     parser.add_argument("--predictions", type=Path, required=True)
-    parser.add_argument("--raster", type=Path, default=ROOT / "data/s2_2018_lataseno.tif")
+    parser.add_argument(
+        "--raster", type=Path, default=ROOT / "data/s2_2018_lataseno.tif"
+    )
     parser.add_argument("--points", type=Path, default=ROOT / "data/points_clc.geojson")
     parser.add_argument("--out", type=Path, default=ROOT / "docs/images")
     args = parser.parse_args()

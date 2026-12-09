@@ -11,7 +11,9 @@ NAMES = [f"b{i}" for i in range(BANDS)]
 
 
 def test_result_has_the_table_and_the_points(tmp_path, raster_path):
-    points = pixel_points(tmp_path / "points.gpkg", [(5, 5), (30, 5), (31, 5)], [1, 2, 3])
+    points = pixel_points(
+        tmp_path / "points.gpkg", [(5, 5), (30, 5), (31, 5)], [1, 2, 3]
+    )
 
     sampled = sample_raster(points, raster_path, target="target")
 

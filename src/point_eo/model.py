@@ -65,9 +65,10 @@ class ModelBundle:
         if len(set(self.classes)) != len(self.classes):
             raise ValueError(f"Class names are not unique: {self.classes}")
         estimator_classes = getattr(self.estimator, "classes_", None)
-        if estimator_classes is not None and [
-            str(c) for c in estimator_classes
-        ] != self.classes:
+        if (
+            estimator_classes is not None
+            and [str(c) for c in estimator_classes] != self.classes
+        ):
             raise ValueError(
                 f"The classes {self.classes} differ from those of the estimator, "
                 f"{[str(c) for c in estimator_classes]}"

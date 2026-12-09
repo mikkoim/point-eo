@@ -22,10 +22,14 @@ def analysis(table, tmp_path, *extra, name="run"):
     out_folder = tmp_path / name
     run_cli(
         "analysis",
-        "--input", csv,
-        "--out_prefix", name,
-        "--out_folder", out_folder,
-        "--n_estimators", 10,
+        "--input",
+        csv,
+        "--out_prefix",
+        name,
+        "--out_folder",
+        out_folder,
+        "--n_estimators",
+        10,
         *extra,
     )
     return load_model(run_dir(out_folder) / "model.pkl")[0].estimator
@@ -131,9 +135,7 @@ def test_metrics_match_predictions(tmp_path, training_table):
 def test_class_missing_from_the_test_split(tmp_path, training_table, caplog):
     """The confusion matrix keeps a row for every class"""
     rare = training_table[training_table["target"] == CLASSES[2]].head(2)
-    table = pd.concat(
-        [training_table[training_table["target"] != CLASSES[2]], rare]
-    )
+    table = pd.concat([training_table[training_table["target"] != CLASSES[2]], rare])
 
     analysis(table, tmp_path, "--n_splits", 3)
 
@@ -145,9 +147,7 @@ def test_class_missing_from_the_test_split(tmp_path, training_table, caplog):
 
 def test_removed_classes_are_recorded(tmp_path, training_table):
     rare = training_table[training_table["target"] == CLASSES[2]].head(3)
-    table = pd.concat(
-        [training_table[training_table["target"] != CLASSES[2]], rare]
-    )
+    table = pd.concat([training_table[training_table["target"] != CLASSES[2]], rare])
 
     model = analysis(table, tmp_path, "--remove_classes_smaller_than", 5)
 
@@ -161,8 +161,15 @@ def test_runs_do_not_share_a_log_or_folder(tmp_path, training_table):
     csv = tmp_path / "table.csv"
     for _ in range(2):
         run_cli(
-            "analysis", "--input", csv, "--out_prefix", "again",
-            "--out_folder", tmp_path / "again", "--n_estimators", 5,
+            "analysis",
+            "--input",
+            csv,
+            "--out_prefix",
+            "again",
+            "--out_folder",
+            tmp_path / "again",
+            "--n_estimators",
+            5,
         )
 
     folders = [run_dir(tmp_path / "run"), *(tmp_path / "again").iterdir()]
@@ -180,8 +187,13 @@ def test_wrong_separator_raises(tmp_path, training_table, command):
 
     with pytest.raises(ValueError, match="only one column"):
         run_cli(
-            command, "--input", csv, "--out_prefix", "run",
-            "--out_folder", tmp_path / "out",
+            command,
+            "--input",
+            csv,
+            "--out_prefix",
+            "run",
+            "--out_folder",
+            tmp_path / "out",
         )
 
 
@@ -191,9 +203,19 @@ def test_semicolon_separated_table(tmp_path, training_table):
     table.to_csv(csv, index=False, sep=";", decimal=",")
 
     run_cli(
-        "analysis", "--input", csv, "--out_prefix", "run",
-        "--out_folder", tmp_path / "out", "--n_estimators", 5,
-        "--separator", ";", "--decimal", ",",
+        "analysis",
+        "--input",
+        csv,
+        "--out_prefix",
+        "run",
+        "--out_folder",
+        tmp_path / "out",
+        "--n_estimators",
+        5,
+        "--separator",
+        ";",
+        "--decimal",
+        ",",
     )
 
     assert (run_dir(tmp_path / "out") / "model.pkl").exists()
@@ -213,10 +235,14 @@ def feature_selection(table, tmp_path, *extra):
     out_folder = tmp_path / "selection"
     run_cli(
         "feature_selection",
-        "--input", csv,
-        "--out_prefix", "run",
-        "--out_folder", out_folder,
-        "--random_seed", 0,
+        "--input",
+        csv,
+        "--out_prefix",
+        "run",
+        "--out_folder",
+        out_folder,
+        "--random_seed",
+        0,
         *extra,
     )
     (log,) = out_folder.glob("*.log")
@@ -238,8 +264,11 @@ def test_permutation_importance_of_every_feature(tmp_path, training_table):
 
 def test_sequential_selector(tmp_path, training_table):
     log = feature_selection(
-        training_table, tmp_path,
-        "--sequential_feature_selector", "--n_features_to_select", 3,
+        training_table,
+        tmp_path,
+        "--sequential_feature_selector",
+        "--n_features_to_select",
+        3,
     )
 
     selected = log.split("Selected features:")[1].split("Saved")[0]
@@ -247,9 +276,7 @@ def test_sequential_selector(tmp_path, training_table):
 
 
 def test_sequential_selector_default_feature_count(tmp_path, training_table):
-    log = feature_selection(
-        training_table, tmp_path, "--sequential_feature_selector"
-    )
+    log = feature_selection(training_table, tmp_path, "--sequential_feature_selector")
 
     assert "Selected features:" in log
 
@@ -269,8 +296,13 @@ def cross_validation(table, repeats=3):
     X = table.iloc[:, 1:].to_numpy()
     y = table["target"].astype(str).to_numpy()
     model = training.build_random_forest(n_estimators=10, random_state=0)
-    return X, y, model, training.cross_validate(
-        model, X, y, n_splits=3, random_state=0, importance_repeats=repeats
+    return (
+        X,
+        y,
+        model,
+        training.cross_validate(
+            model, X, y, n_splits=3, random_state=0, importance_repeats=repeats
+        ),
     )
 
 

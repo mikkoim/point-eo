@@ -35,11 +35,16 @@ class Prediction:
 def predict(model_path, raster_path, out_folder, *extra, tile_size=TILE_SIZE):
     run_cli(
         "predict",
-        "--model", model_path,
-        "--input_raster", raster_path,
-        "--tile_size", tile_size,
-        "--out_folder", out_folder,
-        "--verbose", 0,
+        "--model",
+        model_path,
+        "--input_raster",
+        raster_path,
+        "--tile_size",
+        tile_size,
+        "--out_folder",
+        out_folder,
+        "--verbose",
+        0,
         *extra,
     )
     (path,) = out_folder.glob("*_C.tif")
@@ -112,12 +117,19 @@ def test_raster_without_data_raises(tmp_path, model_path, raster_data):
 
 def test_command_line_options(tmp_path, model_path, raster_path):
     predict(
-        model_path, raster_path, tmp_path / "out",
-        "--outputs", "proba, confidence",
-        "--workers", 2,
-        "--memory_mb", 100,
-        "--bit_depth", 16,
-        "--nodata", 0,
+        model_path,
+        raster_path,
+        tmp_path / "out",
+        "--outputs",
+        "proba, confidence",
+        "--workers",
+        2,
+        "--memory_mb",
+        100,
+        "--bit_depth",
+        16,
+        "--nodata",
+        0,
         "--keep_tiles",
     )
 

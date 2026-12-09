@@ -114,7 +114,9 @@ def class_entries(names: list[str], class_table=None) -> list[ClassEntry]:
             raise ValueError(f"Classes missing from the class table: {missing}")
         table = {name: (*spec, None)[:3] for name, spec in table.items()}
 
-    colors = dict(zip(sorted(names, key=lambda n: table[n][0]), class_colors(len(names))))
+    colors = dict(
+        zip(sorted(names, key=lambda n: table[n][0]), class_colors(len(names)))
+    )
     for name in names:
         if table[name][1] is not None:
             colors[name] = tuple(int(255 * c) for c in to_rgb(table[name][1]))
@@ -216,7 +218,9 @@ def write_attribute_table(path: Path, classes: list[ClassEntry]) -> bool:
     return True
 
 
-def write_class_files(raster: Path, table_path: Path, classes: list[ClassEntry]) -> None:
+def write_class_files(
+    raster: Path, table_path: Path, classes: list[ClassEntry]
+) -> None:
     """The class table as CSV (usable as `--class_table`), and a QGIS style with
     the same name as the raster"""
     with open(table_path, "w", newline="", encoding="utf-8") as f:
@@ -265,9 +269,7 @@ def cog_writer(
     mosaic = (temporary_dir or out_path.parent) / f"{out_path.name}.mosaic.tmp"
     temporary = out_path.with_name(out_path.name + ".tmp")
     # The mosaic is temporary, so the fastest compression
-    profile = dict(
-        product.profile(grid), sparse_ok=True, zlevel=1, num_threads=threads
-    )
+    profile = dict(product.profile(grid), sparse_ok=True, zlevel=1, num_threads=threads)
     try:
         with rio.open(mosaic, "w", **profile) as dst:
             product.describe(dst)
@@ -379,5 +381,7 @@ def postprocess_raster(
                 maximum = np.where(valid, data.max(axis=0), src.nodata)
                 confidence_dst.write(maximum.astype(data.dtype), 1, window=window)
 
-    write_class_files(outputs["class"], out_dir / f"{name}_classes.csv", classes.classes)
+    write_class_files(
+        outputs["class"], out_dir / f"{name}_classes.csv", classes.classes
+    )
     return outputs

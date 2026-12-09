@@ -58,109 +58,172 @@ def demo_prediction(tmp_path, rf_model):
 @pytest.fixture
 def demo_label_map(tmp_path):
     path = tmp_path / "label_map.txt"
-    path.write_text("".join(f"{c}\n" for c in [23, 24, 25, 28, 32, 33, 34, 35, 43, 47, 48]))
+    path.write_text(
+        "".join(f"{c}\n" for c in [23, 24, 25, 28, 32, 33, 34, 35, 43, 47, 48])
+    )
     return str(path)
 
+
 def test_sample_raster():
-    test_args = ["sample_raster",
-                 "--points", str(ROOT / "data/points_clc.geojson"),
-                 "--input_raster", DEMO_RASTER,
-                 "--target", "corine",
-                 "--out_folder", "test_project/samples"]
+    test_args = [
+        "sample_raster",
+        "--points",
+        str(ROOT / "data/points_clc.geojson"),
+        "--input_raster",
+        DEMO_RASTER,
+        "--target",
+        "corine",
+        "--out_folder",
+        "test_project/samples",
+    ]
     parser = get_parser()
     args = parser.parse_args(test_args)
     sample_raster.main(args)
 
+
 def test_analysis():
-    test_args = ["analysis",
-                 "--input", TABLE,
-                 "--out_prefix", "demo_rf",
-                 "--out_folder", "test_project/analysis",
-                 "--separator", ",",
-                 "--decimal", ".",
-                 "--remove_classes_smaller_than", "6"]
+    test_args = [
+        "analysis",
+        "--input",
+        TABLE,
+        "--out_prefix",
+        "demo_rf",
+        "--out_folder",
+        "test_project/analysis",
+        "--separator",
+        ",",
+        "--decimal",
+        ".",
+        "--remove_classes_smaller_than",
+        "6",
+    ]
     parser = get_parser()
     args = parser.parse_args(test_args)
     analysis.main(args)
+
 
 def test_analysis_save_permutation_importance():
-    test_args = ["analysis",
-                 "--input", TABLE,
-                 "--out_prefix", "demo_rf",
-                 "--save_permutation_importance",
-                 "--out_folder", "test_project/analysis",
-                 "--separator", ",",
-                 "--decimal", ".",
-                 "--remove_classes_smaller_than", "6"]
+    test_args = [
+        "analysis",
+        "--input",
+        TABLE,
+        "--out_prefix",
+        "demo_rf",
+        "--save_permutation_importance",
+        "--out_folder",
+        "test_project/analysis",
+        "--separator",
+        ",",
+        "--decimal",
+        ".",
+        "--remove_classes_smaller_than",
+        "6",
+    ]
     parser = get_parser()
     args = parser.parse_args(test_args)
     analysis.main(args)
 
+
 def test_feature_selection():
-    test_args = ["feature_selection",
-                 "--input", TABLE,
-                 "--out_prefix", "demo_rf",
-                 "--out_folder", "test_project/feature_selection",
-                 "--separator", ",",
-                 "--decimal", ".",
-                 "--remove_classes_smaller_than", "6",
-                "--sequential_feature_selector",
-                "--n_features_to_select", "5",
-                "--direction", "forward"]
+    test_args = [
+        "feature_selection",
+        "--input",
+        TABLE,
+        "--out_prefix",
+        "demo_rf",
+        "--out_folder",
+        "test_project/feature_selection",
+        "--separator",
+        ",",
+        "--decimal",
+        ".",
+        "--remove_classes_smaller_than",
+        "6",
+        "--sequential_feature_selector",
+        "--n_features_to_select",
+        "5",
+        "--direction",
+        "forward",
+    ]
     parser = get_parser()
     args = parser.parse_args(test_args)
     feature_selection.main(args)
 
+
 def test_predict_extent(rf_model):
-    test_args = ["predict",
-                 "--model", rf_model,
-                 "--input_raster", DEMO_RASTER,
-                 "--extent", str(ROOT / "data/demo_extent.shp"),
-                 "--out_folder", "test_project/predictions_extent"
+    test_args = [
+        "predict",
+        "--model",
+        rf_model,
+        "--input_raster",
+        DEMO_RASTER,
+        "--extent",
+        str(ROOT / "data/demo_extent.shp"),
+        "--out_folder",
+        "test_project/predictions_extent",
     ]
     parser = get_parser()
     args = parser.parse_args(test_args)
     predict.main(args)
 
+
 def test_predict_whole_raster(rf_model):
-    test_args = ["predict",
-                "--model", rf_model,
-                "--input_raster", DEMO_RASTER,
-                "--out_folder", "test_project/predictions"
+    test_args = [
+        "predict",
+        "--model",
+        rf_model,
+        "--input_raster",
+        DEMO_RASTER,
+        "--out_folder",
+        "test_project/predictions",
     ]
     parser = get_parser()
     args = parser.parse_args(test_args)
     predict.main(args)
+
 
 def test_predict_try_overwrite(rf_model):
     stem = f"s2_2018_lataseno__{Path(rf_model).stem}"
     dir = Path(f"test_project/predictions_overwrite/{stem}_tiles")
     dir.mkdir(parents=True, exist_ok=True)
     Path(dir, "demo.tif").touch()
-    test_args = ["predict",
-                "--model", rf_model,
-                "--input_raster", DEMO_RASTER,
-                "--out_folder", "test_project/predictions_overwrite"
+    test_args = [
+        "predict",
+        "--model",
+        rf_model,
+        "--input_raster",
+        DEMO_RASTER,
+        "--out_folder",
+        "test_project/predictions_overwrite",
     ]
     parser = get_parser()
     args = parser.parse_args(test_args)
     with pytest.raises(FileExistsError):
         predict.main(args)
 
+
 def test_set_band_description(demo_prediction, demo_label_map):
-    test_args = ["set_band_description",
-                 "--input_raster", demo_prediction,
-                 "--label_map", demo_label_map
+    test_args = [
+        "set_band_description",
+        "--input_raster",
+        demo_prediction,
+        "--label_map",
+        demo_label_map,
     ]
     parser = get_parser()
     args = parser.parse_args(test_args)
     set_band_description.main(args)
 
+
 def test_postprocess_prediction(demo_prediction, demo_label_map):
-    test_args = ["postprocess_prediction",
-                 "--input_raster", demo_prediction,
-                 "--out_folder", "test_project/predictions",
-                 "--label_map", demo_label_map
+    test_args = [
+        "postprocess_prediction",
+        "--input_raster",
+        demo_prediction,
+        "--out_folder",
+        "test_project/predictions",
+        "--label_map",
+        demo_label_map,
     ]
     parser = get_parser()
     args = parser.parse_args(test_args)
