@@ -10,6 +10,8 @@ The environment is managed with pixi; everything is configured in `pyproject.tom
 
 Runtime dependencies are listed twice (with lower bounds, which are untested guesses; `rioxarray` and `xarray` are only the `notebook` extra in `[project]`, `dask` and `scipy` are not used): `[project] dependencies` (for pip users, without GDAL) and `[tool.pixi.dependencies]` (conda-forge, takes precedence). Add new ones to both.
 
+`ipykernel` (conda-forge, `[tool.pixi.feature.dev.dependencies]`, also in the `notebook` extra) lets VS Code run `docs/demo_notebook.ipynb`: after `pixi install`, pick the interpreter `.pixi/envs/default/bin/python` as the kernel.
+
 No dependency has an upper version limit; only Python has one (`<3.13`, not retested). Tests train their own models, so do not commit pickles.
 
 ## Commands

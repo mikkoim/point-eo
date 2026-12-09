@@ -24,8 +24,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Used by docs/demo_notebook.ipynb only
-notebook = ["rioxarray", "xarray"]
+# Used by docs/demo_notebook.ipynb only (ipykernel lets VS Code and Jupyter run it)
+notebook = ["ipykernel>=6", "rioxarray", "xarray"]
 
 [project.scripts]
 point-eo = "point_eo.cli:main"
@@ -62,6 +62,11 @@ xarray = "*"
 
 [tool.pixi.pypi-dependencies]
 point-eo = { path = ".", editable = true }
+
+# Development tools from conda-forge, used by the default environment: ipykernel
+# runs docs/demo_notebook.ipynb in VS Code (pick the interpreter .pixi/envs/default).
+[tool.pixi.feature.dev.dependencies]
+ipykernel = ">=6"
 
 [tool.pixi.environments]
 default = ["dev"]
