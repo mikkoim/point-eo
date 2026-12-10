@@ -78,7 +78,7 @@ Decided: 0.x releases may break compatibility (1.0.0 timing is open); old `.pkl`
 
 ## Documentation and releases
 
-User-facing command docs are in `docs/demo.md` (plus `docs/docs_fin.md`, a short Finnish quick start, and a Python API notebook, `docs/demo_notebook.ipynb`, which calls `predict_array` and `predict_raster`; no Jupyter in the environment, so check it by executing its code cells). Release notes go in `changelog.md`, with the version in `pyproject.toml` only. The notebook imports from `point_eo` (the public API) and trains with the library. Work happens on `dev` and is merged to `main` by pull request.
+User-facing command docs are in `docs/demo.md` (`docs/demo_command_unix.md` has the same commands for bash/zsh, with `\` continuations and shell variables for the time-stamped run folder; keep it in step with `demo.md`; plus `docs/docs_fin.md`, a short Finnish quick start, and a Python API notebook, `docs/demo_notebook.ipynb`, which calls `predict_array` and `predict_raster`; no Jupyter in the environment, so check it by executing its code cells). Release notes go in `changelog.md`, with the version in `pyproject.toml` only. The notebook imports from `point_eo` (the public API) and trains with the library. Work happens on `dev` and is merged to `main` by pull request.
 
 ## Other instructions
 
