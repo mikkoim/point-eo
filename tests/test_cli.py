@@ -92,3 +92,11 @@ def test_abbreviations_are_rejected(capsys):
         )
 
     assert "--n_est" in capsys.readouterr().err
+
+
+def test_choices_match_the_library():
+    from point_eo import nodata, sampling
+    from point_eo.cli import common, sample_raster
+
+    assert common.NODATA_POLICIES == nodata.POLICIES
+    assert sample_raster.DUPLICATES == sampling.DUPLICATES

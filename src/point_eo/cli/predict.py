@@ -2,7 +2,7 @@
 Classifies a raster: probabilities, classes and confidence
 """
 
-from point_eo.cli.common import FORMAT_NOTE, log_handlers
+from point_eo.cli.common import FORMAT_NOTE, add_nodata_args, log_handlers
 
 
 def output_list(value):
@@ -64,12 +64,7 @@ def add_args(subparser):
         default=8,
         help="Bits of the probability and confidence rasters. Default 8",
     )
-    parser.add_argument(
-        "--nodata",
-        type=float,
-        help="Value that marks nodata, instead of the nodata value of the raster. "
-        "A pixel is nodata when all its bands are",
-    )
+    add_nodata_args(parser)
     parser.add_argument(
         "--assign_crs", help="CRS of the outputs, only for rasters without one"
     )
@@ -106,6 +101,7 @@ def main(args):
             memory_mb=args.memory_mb,
             bit_depth=args.bit_depth,
             nodata=args.nodata,
+            dropna=args.dropna,
             assign_crs=args.assign_crs,
             overwrite=args.overwrite,
             keep_tiles=args.keep_tiles,

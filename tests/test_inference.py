@@ -50,10 +50,24 @@ def test_predict_array_checks_shapes(model, raster_data, valid):
 
 
 @pytest.mark.parametrize("nodata", [0, np.nan])
+def test_pixel_is_nodata_when_any_band_is(nodata):
+    data = np.array([[[nodata, nodata, 1.0]], [[nodata, 1.0, 1.0]]])
+
+    np.testing.assert_array_equal(valid_mask(data, nodata), [[False, False, True]])
+
+
+@pytest.mark.parametrize("nodata", [0, np.nan])
 def test_pixel_is_nodata_when_all_bands_are(nodata):
     data = np.array([[[nodata, nodata, 1.0]], [[nodata, 1.0, 1.0]]])
 
-    np.testing.assert_array_equal(valid_mask(data, nodata), [[False, True, True]])
+    np.testing.assert_array_equal(
+        valid_mask(data, nodata, "all"), [[False, True, True]]
+    )
+
+
+def test_unknown_policy_raises():
+    with pytest.raises(ValueError, match="dropna must be one of any, all"):
+        valid_mask(np.zeros((2, 1, 1)), 0, "some")
 
 
 def read_proba(path):

@@ -1,4 +1,4 @@
-## 0.2.0 (2026-12-09)
+## 0.2.0 (unreleased)
 
 `predict` has been rewritten. **Its command line and outputs differ from 0.1.x**, and so do the outputs of `postprocess_prediction`. **Retrain your models**: scikit-learn is upgraded, and a `.pkl` file is only reliable with the version that saved it. The training commands have new defaults and `analysis` a new output layout, and **TPOT and the logistic regression coefficients are removed**.
 
@@ -14,6 +14,13 @@ Training:
 - New: `--cv spatial_blocks` (with `--block_size`, `--x_column`, `--y_column`) and `--cv group` (with `--group_column`) cross-validate with whole blocks or groups in each fold (`StratifiedGroupKFold`), so that close-by points do not inflate the scores. The columns used for the split are not features. `random` stays the default. `sample_raster --coords` writes the columns `x` and `y` for this.
 - The legend of the metrics figure is no longer cut off.
 - Each run has its own log file, without colour codes. The output is no longer coloured.
+
+Nodata and points in the same pixel (**differs from 0.1.x**):
+
+- A pixel is nodata when *any* of its bands is nodata. Before, only when all bands were, and the nodata values of the other bands went into the table and the model as if they were measurements. `--dropna all` in `sample_raster` and `predict` restores the old rule. Use the same in both. Pixels at the edges of mosaics now come out as nodata in `predict`.
+- `sample_raster --dropna` takes `any` or `all` (before: a value to drop). The value that marks nodata, instead of that of the raster, is `--nodata VALUE`, as in `predict`. A warning says when the raster declares no nodata value.
+- Points in the same pixel are reduced to the first of them if they have the same target. If their targets differ, `sample_raster` stops with a list of them: choose `--duplicates first`, `drop_conflicts` or `keep` (no check, every point stays, as before). Library: `sample_raster(..., nodata=, dropna=, duplicates=)`; `SampledPoints` has `duplicates` and `conflicts`, and `dropped` counts every removed point.
+- Tiles written by an earlier version are not reused by `predict`.
 
 All commands:
 

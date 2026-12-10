@@ -2,7 +2,7 @@
 
 import pytest
 import rasterio as rio
-from conftest import BANDS, pixel_points
+from conftest import BANDS, pixel_points, write_raster
 
 from point_eo.postprocess import set_band_descriptions
 from point_eo.sampling import read_band_names, sample_raster
@@ -76,3 +76,35 @@ def test_set_band_descriptions_wrong_count_raises(tmp_path, raster_path):
 
     with pytest.raises(ValueError, match="2 descriptions for 4 bands"):
         set_band_descriptions(copy, NAMES[:2])
+
+
+def test_counts_of_removed_points(tmp_path, raster_path):
+    # outside, nodata, one pixel with two targets, one with the same target
+    pixels = [(-5, 3), (5, 5), (30, 5), (30, 5), (31, 5), (31, 5), (32, 5)]
+    points = pixel_points(tmp_path / "points.gpkg", pixels, [1, 1, 1, 2, 3, 3, 4])
+
+    sampled = sample_raster(points, raster_path, target="target", duplicates="first")
+
+    assert list(sampled.table["target"]) == [1, 3, 4]
+    assert (sampled.dropped, sampled.duplicates, sampled.conflicts) == (4, 2, 1)
+
+
+def test_policies_are_checked(tmp_path, raster_path):
+    points = pixel_points(tmp_path / "points.gpkg", [(30, 5)], [1])
+
+    with pytest.raises(ValueError, match="dropna"):
+        sample_raster(points, raster_path, target="target", dropna="some")
+    with pytest.raises(ValueError, match="duplicates"):
+        sample_raster(points, raster_path, target="target", duplicates="last")
+
+
+def test_raster_without_nodata_warns(tmp_path, raster_data, caplog):
+    raster = write_raster(tmp_path / "raster.tif", raster_data, nodata=None)
+    points = pixel_points(tmp_path / "points.gpkg", [(30, 5)], [1])
+
+    sample_raster(points, raster, target="target")
+    assert "declares no nodata value" in caplog.text
+
+    caplog.clear()
+    sample_raster(points, raster, target="target", nodata=0)
+    assert "declares no nodata value" not in caplog.text

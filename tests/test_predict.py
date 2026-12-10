@@ -78,6 +78,35 @@ def test_nodata_stays_nodata(tmp_path, model_path, raster_path, valid):
     np.testing.assert_array_equal(prediction.valid, valid)
 
 
+def test_partial_nodata_pixel_follows_the_policy(
+    tmp_path, model_path, raster_path, valid, valid_all
+):
+    assert (valid_all & ~valid).sum() == 1  # nodata in one band only: (30, 40)
+
+    default = predict(model_path, raster_path, tmp_path / "any")
+    all_bands = predict(model_path, raster_path, tmp_path / "all", "--dropna", "all")
+
+    np.testing.assert_array_equal(default.valid, valid)
+    np.testing.assert_array_equal(all_bands.valid, valid_all)
+
+
+def test_nodata_value_follows_the_policy(tmp_path, model_path, raster_path, valid):
+    # The raster declares 0; a different value marks nothing in the data
+    none = predict(model_path, raster_path, tmp_path / "none", "--nodata", 7)
+    zero = predict(model_path, raster_path, tmp_path / "zero", "--nodata", 0)
+
+    assert none.valid.all()
+    np.testing.assert_array_equal(zero.valid, valid)
+
+
+def test_a_changed_policy_does_not_reuse_tiles(tmp_path, model_path, raster_path):
+    out = tmp_path / "out"
+    predict(model_path, raster_path, out, "--keep_tiles")
+
+    with pytest.raises(FileExistsError, match="different dropna"):
+        predict(model_path, raster_path, out, "--dropna", "all")
+
+
 def test_valid_pixels_match_the_model(
     tmp_path, model, model_path, raster_path, raster_data, valid
 ):

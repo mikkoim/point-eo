@@ -31,7 +31,8 @@ or `python data/make_demo_raster.py` in any environment with `point-eo` installe
 - **Points** (`sample_raster --points`): any format and CRS that GeoPandas reads, with a column for the class (or other target). They are reprojected to the CRS of the raster. The class labels are always treated as text, also when they are numbers, so `1, 10, 2` sort as text in reports.
 - **Raster**: all bands are features, in band order, and every raster given to `predict` must have the same bands in the same order as the one the model was trained on (`predict` checks the number of bands, and warns if the band descriptions differ). The bands should be named; `sample_raster --band_names` names them in the table if the file has no descriptions.
 - **CRS**: the raster needs a CRS. If it has none, `predict --assign_crs` sets one for the outputs.
-- **Nodata**: a pixel is nodata when *all* its bands are nodata. Points on such pixels and outside the raster are left out. The raster should declare its nodata value; if it does not, `predict --nodata` gives it. `sample_raster --dropna` drops one more value.
+- **Nodata**: a pixel is nodata when *any* of its bands is, because a classifier needs a measurement in every band. Points on such pixels and outside the raster are left out of the table, and `predict` writes nodata there. `--dropna all` in both commands changes this to *all* bands, and the nodata values of the other bands are then used as if they were measurements. Use the same `--dropna` when training and predicting. The raster should declare its nodata value; if it does not (a warning says so), `--nodata VALUE` gives it, in both commands.
+- **Points in the same pixel** are one observation, not several. Points with the same target are reduced to the first of them. If their targets differ, `sample_raster` stops and lists them; `--duplicates first` keeps the first point, `--duplicates drop_conflicts` drops all of them, and `--duplicates keep` skips the check.
 - **Training table**: comma separated with a decimal point, the target in the first column and one column per feature, as `sample_raster` writes it. Other layouts are read with `--separator`, `--decimal`, `--target` and `--features`.
 
 
@@ -57,7 +58,7 @@ This produces a table of form
 
 to a `.csv` and `.geojson` file in the `--out_folder`
 
-The points can be in any coordinate system; they are reprojected to that of the raster. Points outside the raster, or on pixels that are nodata in all bands, are left out and their number is printed.
+The points can be in any coordinate system; they are reprojected to that of the raster. Points outside the raster, on nodata (see above) or in a pixel that another point already covers are left out, and their number is printed.
 
 If you want to specify the channel names in the raster, you can pass a `.txt`-file to the `--band_names` argument. The file should have each band name on their own row:
 
@@ -193,7 +194,7 @@ Choose some of the rasters with `--outputs`, for example `--outputs class,confid
 
 Probabilities and confidence are stored as integers from 0 to 254, with 255 as nodata. The files declare the scale (1/254), so tools that apply it show values from 0 to 1. With `--bit_depth 16` the range is 0 to 65534 and nodata is 65535.
 
-A pixel is nodata when all its bands are nodata. If the raster does not declare its nodata value, give it with `--nodata`.
+A pixel is nodata when any of its bands is, or with `--dropna all` when all are. If the raster does not declare its nodata value, give it with `--nodata`. Use the same `--dropna` as in `sample_raster`.
 
 ## Class codes
 

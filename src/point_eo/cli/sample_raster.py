@@ -5,7 +5,10 @@ Samples the bands of a raster at points
 from pathlib import Path
 from pprint import pprint
 
-from point_eo.cli.common import log_handlers
+from point_eo.cli.common import add_nodata_args, log_handlers
+
+# The same as `point_eo.sampling.DUPLICATES`, which imports numpy (test_cli checks)
+DUPLICATES = ("error", "first", "drop_conflicts", "keep")
 
 ALIASES = {"--input": "--points"}
 
@@ -27,11 +30,15 @@ def add_args(subparser):
     )
     parser.add_argument("--rename_target", help="target column is renamed to this")
     parser.add_argument("--band_names", help="file with band names as rows")
+    add_nodata_args(parser)
     parser.add_argument(
-        "--dropna",
-        type=float,
-        help="also drops points where all bands have this value. Points outside "
-        "the raster or on its nodata value are always dropped",
+        "--duplicates",
+        choices=DUPLICATES,
+        default="error",
+        help="Points in the same pixel with the same target are reduced to the "
+        "first of them. If their targets differ: error stops with a list of "
+        "them (default), first keeps the first point, drop_conflicts drops all "
+        "of them. keep skips the check and keeps every point",
     )
     parser.add_argument(
         "--coords",
@@ -69,11 +76,17 @@ def main(args):
             target=args.target,
             rename_target=args.rename_target,
             band_names=band_names,
+            nodata=args.nodata,
             dropna=args.dropna,
+            duplicates=args.duplicates,
             coords=args.coords,
         )
     if sampled.target != args.target:
         print(f"Renamed the target column to {sampled.target}")
+    print(
+        f"Kept {len(sampled.points)} points, dropped {sampled.dropped} "
+        f"({sampled.duplicates} of them in a pixel shared with another point)"
+    )
 
     shp_stem = Path(args.points).stem
     raster_stem = Path(args.input_raster).stem

@@ -11,6 +11,27 @@ FORMAT_NOTE = (
 )
 
 
+# The same as `point_eo.nodata.POLICIES`, which imports numpy (test_cli checks)
+NODATA_POLICIES = ("any", "all")
+
+
+def add_nodata_args(parser):
+    """--nodata and --dropna, the same in sample_raster and predict"""
+    parser.add_argument(
+        "--nodata",
+        type=float,
+        help="Value that marks nodata, instead of the nodata value of the raster",
+    )
+    parser.add_argument(
+        "--dropna",
+        choices=NODATA_POLICIES,
+        default="any",
+        help="any: a pixel is nodata when any of its bands is. all: only when all "
+        "its bands are, and the nodata values of the other bands are then used as "
+        "data. Use the same in sample_raster and predict. Default any",
+    )
+
+
 @contextmanager
 def log_handlers(verbose: int = 1, log_file=None):
     """Shows the log messages of the package while a command runs.

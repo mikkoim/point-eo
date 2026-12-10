@@ -40,6 +40,11 @@ PowerShellissä `` ` `` ja UNIX-komentorivillä `\`).
        --out_folder test_project\samples
    ```
 
+   Piste on nodata, jos jokin sen kanavista on nodata (`--dropna all`: vasta kun
+   kaikki ovat). Käytä samaa `--dropna`-arvoa `predict`-komennossa. Jos useampi
+   piste osuu samaan pikseliin ja luokat eroavat, komento pysähtyy: valitse
+   `--duplicates first`, `drop_conflicts` tai `keep`.
+
    Kanavien nimet voi antaa tekstitiedostolla (`--band_names`, yksi nimi
    riviä kohti). Sijaintisarakkeet `x` ja `y` saa mukaan parametrilla `--coords`.
 

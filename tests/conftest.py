@@ -87,13 +87,19 @@ def raster_data():
         + rng.integers(-800, 800, (BANDS, HEIGHT, WIDTH))
     ).astype("uint16")
     data[:, NODATA_ROWS, NODATA_COLS] = 0
-    data[0, 30, 40] = 0  # a real zero in one band: not nodata
+    data[0, 30, 40] = 0  # nodata in one band only: nodata with dropna="any"
     return data
 
 
 @pytest.fixture(scope="session")
 def valid(raster_data):
-    """Pixels that are not nodata in all bands"""
+    """Pixels without nodata in any band, the default policy"""
+    return ~(raster_data == 0).any(axis=0)
+
+
+@pytest.fixture(scope="session")
+def valid_all(raster_data):
+    """Pixels that are not nodata in all bands, dropna="all" """
     return ~(raster_data == 0).all(axis=0)
 
 
@@ -132,7 +138,7 @@ def model_path(tmp_path_factory, model):
 
 @pytest.fixture(scope="session")
 def sample_pixels(valid):
-    """(row, col) of points on valid pixels"""
+    """(row, col) of points on valid pixels, all at different pixels"""
     pixels = [(r, c) for r in range(2, HEIGHT, 7) for c in range(1, WIDTH, 9)]
     pixels = [p for p in pixels if valid[p]]
-    return [*pixels, (30, 40)]
+    return pixels

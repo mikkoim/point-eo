@@ -1,7 +1,7 @@
 """Pixel classification of arrays and rasters.
 
-A pixel is classified independently of its neighbours. A pixel is nodata only
-when all its bands are nodata.
+A pixel is classified independently of its neighbours. A pixel is nodata when
+any of its bands is, or with `dropna="all"` only when all are (see `nodata`).
 """
 
 import hashlib
@@ -25,6 +25,12 @@ from rasterio.windows import transform as window_transform
 from tqdm import tqdm
 
 from point_eo.model import as_bundle, load_model, model_name
+from point_eo.nodata import (
+    check_policy,
+    empty_mask,
+    valid_pixels,
+    warn_if_unmasked,
+)
 from point_eo.postprocess import (
     Product,
     class_array,
@@ -39,15 +45,15 @@ from point_eo.postprocess import (
 logger = logging.getLogger(__name__)
 
 # Bump when tiles written by an older version cannot be reused
-TILE_FORMAT = 1
+TILE_FORMAT = 2
 
 OUTPUTS = ("proba", "class", "confidence")
 
 
-def valid_mask(data: np.ndarray, nodata: float) -> np.ndarray:
-    """(y, x) mask of a (bands, y, x) array, False where all bands are nodata"""
-    empty = np.isnan(data) if np.isnan(nodata) else data == nodata
-    return ~empty.all(axis=0)
+def valid_mask(data: np.ndarray, nodata: float, dropna: str = "any") -> np.ndarray:
+    """(y, x) mask of a (bands, y, x) array, False where the pixel is nodata:
+    where any band is, or with dropna="all" where all bands are"""
+    return valid_pixels(empty_mask(data, nodata), dropna)
 
 
 def predict_array(
@@ -98,13 +104,13 @@ def tile_windows(width: int, height: int, tile_size: int) -> list[Window]:
     ]
 
 
-def read_window(src, window: Window, nodata: float | None):
+def read_window(src, window: Window, nodata: float | None, dropna: str = "any"):
     """Data and valid mask. `nodata` overrides the mask of the raster"""
     if nodata is None:
         masked = src.read(window=window, masked=True)
-        return masked.data, ~np.ma.getmaskarray(masked).all(axis=0)
+        return masked.data, valid_pixels(np.ma.getmaskarray(masked), dropna)
     data = src.read(window=window)
-    return data, valid_mask(data, nodata)
+    return data, valid_mask(data, nodata, dropna)
 
 
 def read_extent(extent, raster_crs) -> shapely.Geometry:
@@ -304,6 +310,7 @@ def predict_raster(
     memory_mb: int = 4096,
     bit_depth: int = 8,
     nodata: float | None = None,
+    dropna: str = "any",
     assign_crs=None,
     name: str | None = None,
     overwrite: bool = False,
@@ -333,6 +340,8 @@ def predict_raster(
             counting the model and the GDAL cache. Limits the number of workers
         bit_depth: 8 or 16 bit probabilities
         nodata: value that marks nodata, instead of the mask of the raster
+        dropna: "any" (default): a pixel is nodata when any band is, "all": only
+            when all bands are, and the other nodata values are used as data
         assign_crs: CRS of the output, only for rasters without one
         name: start of the output file names, default `<input>__<model>`, where
             <model> is the file name of the model, or for `model.pkl` (as written
@@ -349,6 +358,7 @@ def predict_raster(
       and the QGIS style `<name>_S.qml`
     - `<name>_M.tif`: its probability, scaled like the probabilities
     """
+    check_policy(dropna)
     if workers is None:
         workers = cpu_count()
     threads = workers  # for compressing the outputs, not limited by memory
@@ -381,6 +391,7 @@ def predict_raster(
 
     with rio.open(input_path) as src:
         bundle.check_bands(src.count, src.descriptions)
+        warn_if_unmasked(src, nodata)
         crs = src.crs
         if assign_crs is not None:
             if crs is not None:
@@ -440,6 +451,7 @@ def predict_raster(
             "tile_size": tile_size,
             "bit_depth": bit_depth,
             "nodata": None if nodata is None else str(float(nodata)),
+            "dropna": dropna,
             "crs": None if crs is None else crs.to_string(),
             "outputs": list(products),
             "classes": classes,
@@ -465,7 +477,7 @@ def predict_raster(
                 window.width,
                 window.height,
             )
-            data, valid = read_window(dataset(), source, nodata)
+            data, valid = read_window(dataset(), source, nodata, dropna)
             transform = window_transform(window, grid["transform"])
             if geometry is not None:
                 valid &= geometry_mask(
